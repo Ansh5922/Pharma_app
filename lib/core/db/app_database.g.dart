@@ -4604,6 +4604,18 @@ class $PurchaseItemsTable extends PurchaseItems
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _unitNameMeta = const VerificationMeta(
+    'unitName',
+  );
+  @override
+  late final GeneratedColumn<String> unitName = GeneratedColumn<String>(
+    'unit_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _ratePaiseMeta = const VerificationMeta(
     'ratePaise',
   );
@@ -4666,6 +4678,7 @@ class $PurchaseItemsTable extends PurchaseItems
     batchId,
     qtyBase,
     freeBase,
+    unitName,
     ratePaise,
     mrpPaise,
     pricePackUnits,
@@ -4723,6 +4736,12 @@ class $PurchaseItemsTable extends PurchaseItems
       context.handle(
         _freeBaseMeta,
         freeBase.isAcceptableOrUnknown(data['free_base']!, _freeBaseMeta),
+      );
+    }
+    if (data.containsKey('unit_name')) {
+      context.handle(
+        _unitNameMeta,
+        unitName.isAcceptableOrUnknown(data['unit_name']!, _unitNameMeta),
       );
     }
     if (data.containsKey('rate_paise')) {
@@ -4802,6 +4821,10 @@ class $PurchaseItemsTable extends PurchaseItems
         DriftSqlType.int,
         data['${effectivePrefix}free_base'],
       )!,
+      unitName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_name'],
+      )!,
       ratePaise: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}rate_paise'],
@@ -4838,6 +4861,9 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
   final int batchId;
   final int qtyBase;
   final int freeBase;
+
+  /// Pack the line was bought in ("strip"); rate/MRP are per [pricePackUnits].
+  final String unitName;
   final int ratePaise;
   final int mrpPaise;
   final int pricePackUnits;
@@ -4850,6 +4876,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
     required this.batchId,
     required this.qtyBase,
     required this.freeBase,
+    required this.unitName,
     required this.ratePaise,
     required this.mrpPaise,
     required this.pricePackUnits,
@@ -4865,6 +4892,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
     map['batch_id'] = Variable<int>(batchId);
     map['qty_base'] = Variable<int>(qtyBase);
     map['free_base'] = Variable<int>(freeBase);
+    map['unit_name'] = Variable<String>(unitName);
     map['rate_paise'] = Variable<int>(ratePaise);
     map['mrp_paise'] = Variable<int>(mrpPaise);
     map['price_pack_units'] = Variable<int>(pricePackUnits);
@@ -4881,6 +4909,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
       batchId: Value(batchId),
       qtyBase: Value(qtyBase),
       freeBase: Value(freeBase),
+      unitName: Value(unitName),
       ratePaise: Value(ratePaise),
       mrpPaise: Value(mrpPaise),
       pricePackUnits: Value(pricePackUnits),
@@ -4901,6 +4930,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
       batchId: serializer.fromJson<int>(json['batchId']),
       qtyBase: serializer.fromJson<int>(json['qtyBase']),
       freeBase: serializer.fromJson<int>(json['freeBase']),
+      unitName: serializer.fromJson<String>(json['unitName']),
       ratePaise: serializer.fromJson<int>(json['ratePaise']),
       mrpPaise: serializer.fromJson<int>(json['mrpPaise']),
       pricePackUnits: serializer.fromJson<int>(json['pricePackUnits']),
@@ -4918,6 +4948,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
       'batchId': serializer.toJson<int>(batchId),
       'qtyBase': serializer.toJson<int>(qtyBase),
       'freeBase': serializer.toJson<int>(freeBase),
+      'unitName': serializer.toJson<String>(unitName),
       'ratePaise': serializer.toJson<int>(ratePaise),
       'mrpPaise': serializer.toJson<int>(mrpPaise),
       'pricePackUnits': serializer.toJson<int>(pricePackUnits),
@@ -4933,6 +4964,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
     int? batchId,
     int? qtyBase,
     int? freeBase,
+    String? unitName,
     int? ratePaise,
     int? mrpPaise,
     int? pricePackUnits,
@@ -4945,6 +4977,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
     batchId: batchId ?? this.batchId,
     qtyBase: qtyBase ?? this.qtyBase,
     freeBase: freeBase ?? this.freeBase,
+    unitName: unitName ?? this.unitName,
     ratePaise: ratePaise ?? this.ratePaise,
     mrpPaise: mrpPaise ?? this.mrpPaise,
     pricePackUnits: pricePackUnits ?? this.pricePackUnits,
@@ -4961,6 +4994,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
       batchId: data.batchId.present ? data.batchId.value : this.batchId,
       qtyBase: data.qtyBase.present ? data.qtyBase.value : this.qtyBase,
       freeBase: data.freeBase.present ? data.freeBase.value : this.freeBase,
+      unitName: data.unitName.present ? data.unitName.value : this.unitName,
       ratePaise: data.ratePaise.present ? data.ratePaise.value : this.ratePaise,
       mrpPaise: data.mrpPaise.present ? data.mrpPaise.value : this.mrpPaise,
       pricePackUnits: data.pricePackUnits.present
@@ -4982,6 +5016,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
           ..write('batchId: $batchId, ')
           ..write('qtyBase: $qtyBase, ')
           ..write('freeBase: $freeBase, ')
+          ..write('unitName: $unitName, ')
           ..write('ratePaise: $ratePaise, ')
           ..write('mrpPaise: $mrpPaise, ')
           ..write('pricePackUnits: $pricePackUnits, ')
@@ -4999,6 +5034,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
     batchId,
     qtyBase,
     freeBase,
+    unitName,
     ratePaise,
     mrpPaise,
     pricePackUnits,
@@ -5015,6 +5051,7 @@ class PurchaseItem extends DataClass implements Insertable<PurchaseItem> {
           other.batchId == this.batchId &&
           other.qtyBase == this.qtyBase &&
           other.freeBase == this.freeBase &&
+          other.unitName == this.unitName &&
           other.ratePaise == this.ratePaise &&
           other.mrpPaise == this.mrpPaise &&
           other.pricePackUnits == this.pricePackUnits &&
@@ -5029,6 +5066,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
   final Value<int> batchId;
   final Value<int> qtyBase;
   final Value<int> freeBase;
+  final Value<String> unitName;
   final Value<int> ratePaise;
   final Value<int> mrpPaise;
   final Value<int> pricePackUnits;
@@ -5041,6 +5079,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
     this.batchId = const Value.absent(),
     this.qtyBase = const Value.absent(),
     this.freeBase = const Value.absent(),
+    this.unitName = const Value.absent(),
     this.ratePaise = const Value.absent(),
     this.mrpPaise = const Value.absent(),
     this.pricePackUnits = const Value.absent(),
@@ -5054,6 +5093,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
     required int batchId,
     required int qtyBase,
     this.freeBase = const Value.absent(),
+    this.unitName = const Value.absent(),
     required int ratePaise,
     required int mrpPaise,
     required int pricePackUnits,
@@ -5074,6 +5114,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
     Expression<int>? batchId,
     Expression<int>? qtyBase,
     Expression<int>? freeBase,
+    Expression<String>? unitName,
     Expression<int>? ratePaise,
     Expression<int>? mrpPaise,
     Expression<int>? pricePackUnits,
@@ -5087,6 +5128,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
       if (batchId != null) 'batch_id': batchId,
       if (qtyBase != null) 'qty_base': qtyBase,
       if (freeBase != null) 'free_base': freeBase,
+      if (unitName != null) 'unit_name': unitName,
       if (ratePaise != null) 'rate_paise': ratePaise,
       if (mrpPaise != null) 'mrp_paise': mrpPaise,
       if (pricePackUnits != null) 'price_pack_units': pricePackUnits,
@@ -5102,6 +5144,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
     Value<int>? batchId,
     Value<int>? qtyBase,
     Value<int>? freeBase,
+    Value<String>? unitName,
     Value<int>? ratePaise,
     Value<int>? mrpPaise,
     Value<int>? pricePackUnits,
@@ -5115,6 +5158,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
       batchId: batchId ?? this.batchId,
       qtyBase: qtyBase ?? this.qtyBase,
       freeBase: freeBase ?? this.freeBase,
+      unitName: unitName ?? this.unitName,
       ratePaise: ratePaise ?? this.ratePaise,
       mrpPaise: mrpPaise ?? this.mrpPaise,
       pricePackUnits: pricePackUnits ?? this.pricePackUnits,
@@ -5144,6 +5188,9 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
     if (freeBase.present) {
       map['free_base'] = Variable<int>(freeBase.value);
     }
+    if (unitName.present) {
+      map['unit_name'] = Variable<String>(unitName.value);
+    }
     if (ratePaise.present) {
       map['rate_paise'] = Variable<int>(ratePaise.value);
     }
@@ -5171,6 +5218,7 @@ class PurchaseItemsCompanion extends UpdateCompanion<PurchaseItem> {
           ..write('batchId: $batchId, ')
           ..write('qtyBase: $qtyBase, ')
           ..write('freeBase: $freeBase, ')
+          ..write('unitName: $unitName, ')
           ..write('ratePaise: $ratePaise, ')
           ..write('mrpPaise: $mrpPaise, ')
           ..write('pricePackUnits: $pricePackUnits, ')
@@ -6130,6 +6178,15 @@ class $SaleItemsTable extends SaleItems
       'REFERENCES sales (id)',
     ),
   );
+  static const VerificationMeta _lineNoMeta = const VerificationMeta('lineNo');
+  @override
+  late final GeneratedColumn<int> lineNo = GeneratedColumn<int>(
+    'line_no',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
   static const VerificationMeta _productIdMeta = const VerificationMeta(
     'productId',
   );
@@ -6164,6 +6221,28 @@ class $SaleItemsTable extends SaleItems
   @override
   late final GeneratedColumn<int> qtyBase = GeneratedColumn<int>(
     'qty_base',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitNameMeta = const VerificationMeta(
+    'unitName',
+  );
+  @override
+  late final GeneratedColumn<String> unitName = GeneratedColumn<String>(
+    'unit_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitsPerMeta = const VerificationMeta(
+    'unitsPer',
+  );
+  @override
+  late final GeneratedColumn<int> unitsPer = GeneratedColumn<int>(
+    'units_per',
     aliasedName,
     false,
     type: DriftSqlType.int,
@@ -6262,9 +6341,12 @@ class $SaleItemsTable extends SaleItems
   List<GeneratedColumn> get $columns => [
     id,
     saleId,
+    lineNo,
     productId,
     batchId,
     qtyBase,
+    unitName,
+    unitsPer,
     mrpPaise,
     pricePackUnits,
     costPaise,
@@ -6297,6 +6379,14 @@ class $SaleItemsTable extends SaleItems
     } else if (isInserting) {
       context.missing(_saleIdMeta);
     }
+    if (data.containsKey('line_no')) {
+      context.handle(
+        _lineNoMeta,
+        lineNo.isAcceptableOrUnknown(data['line_no']!, _lineNoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lineNoMeta);
+    }
     if (data.containsKey('product_id')) {
       context.handle(
         _productIdMeta,
@@ -6320,6 +6410,22 @@ class $SaleItemsTable extends SaleItems
       );
     } else if (isInserting) {
       context.missing(_qtyBaseMeta);
+    }
+    if (data.containsKey('unit_name')) {
+      context.handle(
+        _unitNameMeta,
+        unitName.isAcceptableOrUnknown(data['unit_name']!, _unitNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitNameMeta);
+    }
+    if (data.containsKey('units_per')) {
+      context.handle(
+        _unitsPerMeta,
+        unitsPer.isAcceptableOrUnknown(data['units_per']!, _unitsPerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitsPerMeta);
     }
     if (data.containsKey('mrp_paise')) {
       context.handle(
@@ -6408,6 +6514,10 @@ class $SaleItemsTable extends SaleItems
         DriftSqlType.int,
         data['${effectivePrefix}sale_id'],
       )!,
+      lineNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}line_no'],
+      )!,
       productId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}product_id'],
@@ -6419,6 +6529,14 @@ class $SaleItemsTable extends SaleItems
       qtyBase: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}qty_base'],
+      )!,
+      unitName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_name'],
+      )!,
+      unitsPer: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}units_per'],
       )!,
       mrpPaise: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -6464,9 +6582,16 @@ class $SaleItemsTable extends SaleItems
 class SaleItem extends DataClass implements Insertable<SaleItem> {
   final int id;
   final int saleId;
+
+  /// Bill line this item belongs to (one line may span several batches).
+  final int lineNo;
   final int productId;
   final int batchId;
   final int qtyBase;
+
+  /// Unit the line was sold in, kept for faithful reprints ("strip" x 15).
+  final String unitName;
+  final int unitsPer;
   final int mrpPaise;
   final int pricePackUnits;
   final int costPaise;
@@ -6478,9 +6603,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
   const SaleItem({
     required this.id,
     required this.saleId,
+    required this.lineNo,
     required this.productId,
     required this.batchId,
     required this.qtyBase,
+    required this.unitName,
+    required this.unitsPer,
     required this.mrpPaise,
     required this.pricePackUnits,
     required this.costPaise,
@@ -6495,9 +6623,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['sale_id'] = Variable<int>(saleId);
+    map['line_no'] = Variable<int>(lineNo);
     map['product_id'] = Variable<int>(productId);
     map['batch_id'] = Variable<int>(batchId);
     map['qty_base'] = Variable<int>(qtyBase);
+    map['unit_name'] = Variable<String>(unitName);
+    map['units_per'] = Variable<int>(unitsPer);
     map['mrp_paise'] = Variable<int>(mrpPaise);
     map['price_pack_units'] = Variable<int>(pricePackUnits);
     map['cost_paise'] = Variable<int>(costPaise);
@@ -6513,9 +6644,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
     return SaleItemsCompanion(
       id: Value(id),
       saleId: Value(saleId),
+      lineNo: Value(lineNo),
       productId: Value(productId),
       batchId: Value(batchId),
       qtyBase: Value(qtyBase),
+      unitName: Value(unitName),
+      unitsPer: Value(unitsPer),
       mrpPaise: Value(mrpPaise),
       pricePackUnits: Value(pricePackUnits),
       costPaise: Value(costPaise),
@@ -6535,9 +6669,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
     return SaleItem(
       id: serializer.fromJson<int>(json['id']),
       saleId: serializer.fromJson<int>(json['saleId']),
+      lineNo: serializer.fromJson<int>(json['lineNo']),
       productId: serializer.fromJson<int>(json['productId']),
       batchId: serializer.fromJson<int>(json['batchId']),
       qtyBase: serializer.fromJson<int>(json['qtyBase']),
+      unitName: serializer.fromJson<String>(json['unitName']),
+      unitsPer: serializer.fromJson<int>(json['unitsPer']),
       mrpPaise: serializer.fromJson<int>(json['mrpPaise']),
       pricePackUnits: serializer.fromJson<int>(json['pricePackUnits']),
       costPaise: serializer.fromJson<int>(json['costPaise']),
@@ -6554,9 +6691,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'saleId': serializer.toJson<int>(saleId),
+      'lineNo': serializer.toJson<int>(lineNo),
       'productId': serializer.toJson<int>(productId),
       'batchId': serializer.toJson<int>(batchId),
       'qtyBase': serializer.toJson<int>(qtyBase),
+      'unitName': serializer.toJson<String>(unitName),
+      'unitsPer': serializer.toJson<int>(unitsPer),
       'mrpPaise': serializer.toJson<int>(mrpPaise),
       'pricePackUnits': serializer.toJson<int>(pricePackUnits),
       'costPaise': serializer.toJson<int>(costPaise),
@@ -6571,9 +6711,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
   SaleItem copyWith({
     int? id,
     int? saleId,
+    int? lineNo,
     int? productId,
     int? batchId,
     int? qtyBase,
+    String? unitName,
+    int? unitsPer,
     int? mrpPaise,
     int? pricePackUnits,
     int? costPaise,
@@ -6585,9 +6728,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
   }) => SaleItem(
     id: id ?? this.id,
     saleId: saleId ?? this.saleId,
+    lineNo: lineNo ?? this.lineNo,
     productId: productId ?? this.productId,
     batchId: batchId ?? this.batchId,
     qtyBase: qtyBase ?? this.qtyBase,
+    unitName: unitName ?? this.unitName,
+    unitsPer: unitsPer ?? this.unitsPer,
     mrpPaise: mrpPaise ?? this.mrpPaise,
     pricePackUnits: pricePackUnits ?? this.pricePackUnits,
     costPaise: costPaise ?? this.costPaise,
@@ -6601,9 +6747,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
     return SaleItem(
       id: data.id.present ? data.id.value : this.id,
       saleId: data.saleId.present ? data.saleId.value : this.saleId,
+      lineNo: data.lineNo.present ? data.lineNo.value : this.lineNo,
       productId: data.productId.present ? data.productId.value : this.productId,
       batchId: data.batchId.present ? data.batchId.value : this.batchId,
       qtyBase: data.qtyBase.present ? data.qtyBase.value : this.qtyBase,
+      unitName: data.unitName.present ? data.unitName.value : this.unitName,
+      unitsPer: data.unitsPer.present ? data.unitsPer.value : this.unitsPer,
       mrpPaise: data.mrpPaise.present ? data.mrpPaise.value : this.mrpPaise,
       pricePackUnits: data.pricePackUnits.present
           ? data.pricePackUnits.value
@@ -6628,9 +6777,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
     return (StringBuffer('SaleItem(')
           ..write('id: $id, ')
           ..write('saleId: $saleId, ')
+          ..write('lineNo: $lineNo, ')
           ..write('productId: $productId, ')
           ..write('batchId: $batchId, ')
           ..write('qtyBase: $qtyBase, ')
+          ..write('unitName: $unitName, ')
+          ..write('unitsPer: $unitsPer, ')
           ..write('mrpPaise: $mrpPaise, ')
           ..write('pricePackUnits: $pricePackUnits, ')
           ..write('costPaise: $costPaise, ')
@@ -6647,9 +6799,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
   int get hashCode => Object.hash(
     id,
     saleId,
+    lineNo,
     productId,
     batchId,
     qtyBase,
+    unitName,
+    unitsPer,
     mrpPaise,
     pricePackUnits,
     costPaise,
@@ -6665,9 +6820,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
       (other is SaleItem &&
           other.id == this.id &&
           other.saleId == this.saleId &&
+          other.lineNo == this.lineNo &&
           other.productId == this.productId &&
           other.batchId == this.batchId &&
           other.qtyBase == this.qtyBase &&
+          other.unitName == this.unitName &&
+          other.unitsPer == this.unitsPer &&
           other.mrpPaise == this.mrpPaise &&
           other.pricePackUnits == this.pricePackUnits &&
           other.costPaise == this.costPaise &&
@@ -6681,9 +6839,12 @@ class SaleItem extends DataClass implements Insertable<SaleItem> {
 class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
   final Value<int> id;
   final Value<int> saleId;
+  final Value<int> lineNo;
   final Value<int> productId;
   final Value<int> batchId;
   final Value<int> qtyBase;
+  final Value<String> unitName;
+  final Value<int> unitsPer;
   final Value<int> mrpPaise;
   final Value<int> pricePackUnits;
   final Value<int> costPaise;
@@ -6695,9 +6856,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
   const SaleItemsCompanion({
     this.id = const Value.absent(),
     this.saleId = const Value.absent(),
+    this.lineNo = const Value.absent(),
     this.productId = const Value.absent(),
     this.batchId = const Value.absent(),
     this.qtyBase = const Value.absent(),
+    this.unitName = const Value.absent(),
+    this.unitsPer = const Value.absent(),
     this.mrpPaise = const Value.absent(),
     this.pricePackUnits = const Value.absent(),
     this.costPaise = const Value.absent(),
@@ -6710,9 +6874,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
   SaleItemsCompanion.insert({
     this.id = const Value.absent(),
     required int saleId,
+    required int lineNo,
     required int productId,
     required int batchId,
     required int qtyBase,
+    required String unitName,
+    required int unitsPer,
     required int mrpPaise,
     required int pricePackUnits,
     this.costPaise = const Value.absent(),
@@ -6722,9 +6889,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
     required int taxPaise,
     required int amountPaise,
   }) : saleId = Value(saleId),
+       lineNo = Value(lineNo),
        productId = Value(productId),
        batchId = Value(batchId),
        qtyBase = Value(qtyBase),
+       unitName = Value(unitName),
+       unitsPer = Value(unitsPer),
        mrpPaise = Value(mrpPaise),
        pricePackUnits = Value(pricePackUnits),
        taxablePaise = Value(taxablePaise),
@@ -6733,9 +6903,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
   static Insertable<SaleItem> custom({
     Expression<int>? id,
     Expression<int>? saleId,
+    Expression<int>? lineNo,
     Expression<int>? productId,
     Expression<int>? batchId,
     Expression<int>? qtyBase,
+    Expression<String>? unitName,
+    Expression<int>? unitsPer,
     Expression<int>? mrpPaise,
     Expression<int>? pricePackUnits,
     Expression<int>? costPaise,
@@ -6748,9 +6921,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (saleId != null) 'sale_id': saleId,
+      if (lineNo != null) 'line_no': lineNo,
       if (productId != null) 'product_id': productId,
       if (batchId != null) 'batch_id': batchId,
       if (qtyBase != null) 'qty_base': qtyBase,
+      if (unitName != null) 'unit_name': unitName,
+      if (unitsPer != null) 'units_per': unitsPer,
       if (mrpPaise != null) 'mrp_paise': mrpPaise,
       if (pricePackUnits != null) 'price_pack_units': pricePackUnits,
       if (costPaise != null) 'cost_paise': costPaise,
@@ -6765,9 +6941,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
   SaleItemsCompanion copyWith({
     Value<int>? id,
     Value<int>? saleId,
+    Value<int>? lineNo,
     Value<int>? productId,
     Value<int>? batchId,
     Value<int>? qtyBase,
+    Value<String>? unitName,
+    Value<int>? unitsPer,
     Value<int>? mrpPaise,
     Value<int>? pricePackUnits,
     Value<int>? costPaise,
@@ -6780,9 +6959,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
     return SaleItemsCompanion(
       id: id ?? this.id,
       saleId: saleId ?? this.saleId,
+      lineNo: lineNo ?? this.lineNo,
       productId: productId ?? this.productId,
       batchId: batchId ?? this.batchId,
       qtyBase: qtyBase ?? this.qtyBase,
+      unitName: unitName ?? this.unitName,
+      unitsPer: unitsPer ?? this.unitsPer,
       mrpPaise: mrpPaise ?? this.mrpPaise,
       pricePackUnits: pricePackUnits ?? this.pricePackUnits,
       costPaise: costPaise ?? this.costPaise,
@@ -6803,6 +6985,9 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
     if (saleId.present) {
       map['sale_id'] = Variable<int>(saleId.value);
     }
+    if (lineNo.present) {
+      map['line_no'] = Variable<int>(lineNo.value);
+    }
     if (productId.present) {
       map['product_id'] = Variable<int>(productId.value);
     }
@@ -6811,6 +6996,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
     }
     if (qtyBase.present) {
       map['qty_base'] = Variable<int>(qtyBase.value);
+    }
+    if (unitName.present) {
+      map['unit_name'] = Variable<String>(unitName.value);
+    }
+    if (unitsPer.present) {
+      map['units_per'] = Variable<int>(unitsPer.value);
     }
     if (mrpPaise.present) {
       map['mrp_paise'] = Variable<int>(mrpPaise.value);
@@ -6844,9 +7035,12 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItem> {
     return (StringBuffer('SaleItemsCompanion(')
           ..write('id: $id, ')
           ..write('saleId: $saleId, ')
+          ..write('lineNo: $lineNo, ')
           ..write('productId: $productId, ')
           ..write('batchId: $batchId, ')
           ..write('qtyBase: $qtyBase, ')
+          ..write('unitName: $unitName, ')
+          ..write('unitsPer: $unitsPer, ')
           ..write('mrpPaise: $mrpPaise, ')
           ..write('pricePackUnits: $pricePackUnits, ')
           ..write('costPaise: $costPaise, ')
@@ -8873,7 +9067,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final Index idxMovementsProduct = Index(
     'idx_movements_product',
-    'CREATE INDEX idx_movements_product ON stock_movements (product_id)',
+    'CREATE INDEX idx_movements_product ON stock_movements (product_id, qty_delta)',
+  );
+  late final Index idxMovementsTypeCreated = Index(
+    'idx_movements_type_created',
+    'CREATE INDEX idx_movements_type_created ON stock_movements (type, created_at)',
   );
   late final Index idxMovementsOp = Index(
     'idx_movements_op',
@@ -8917,7 +9115,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final Index idxSalesInvoice = Index(
     'idx_sales_invoice',
-    'CREATE INDEX idx_sales_invoice ON sales (invoice_no)',
+    'CREATE UNIQUE INDEX idx_sales_invoice ON sales (invoice_no)',
   );
   late final Index idxSaleItemsSale = Index(
     'idx_sale_items_sale',
@@ -8974,6 +9172,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxBatchesProductExpiry,
     idxMovementsBatch,
     idxMovementsProduct,
+    idxMovementsTypeCreated,
     idxMovementsOp,
     idxMovementsReverses,
     idxMovementsCreated,
@@ -13574,6 +13773,7 @@ typedef $$PurchaseItemsTableCreateCompanionBuilder =
       required int batchId,
       required int qtyBase,
       Value<int> freeBase,
+      Value<String> unitName,
       required int ratePaise,
       required int mrpPaise,
       required int pricePackUnits,
@@ -13588,6 +13788,7 @@ typedef $$PurchaseItemsTableUpdateCompanionBuilder =
       Value<int> batchId,
       Value<int> qtyBase,
       Value<int> freeBase,
+      Value<String> unitName,
       Value<int> ratePaise,
       Value<int> mrpPaise,
       Value<int> pricePackUnits,
@@ -13676,6 +13877,11 @@ class $$PurchaseItemsTableFilterComposer
 
   ColumnFilters<int> get freeBase => $composableBuilder(
     column: $table.freeBase,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitName => $composableBuilder(
+    column: $table.unitName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13798,6 +14004,11 @@ class $$PurchaseItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unitName => $composableBuilder(
+    column: $table.unitName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get ratePaise => $composableBuilder(
     column: $table.ratePaise,
     builder: (column) => ColumnOrderings(column),
@@ -13910,6 +14121,9 @@ class $$PurchaseItemsTableAnnotationComposer
 
   GeneratedColumn<int> get freeBase =>
       $composableBuilder(column: $table.freeBase, builder: (column) => column);
+
+  GeneratedColumn<String> get unitName =>
+      $composableBuilder(column: $table.unitName, builder: (column) => column);
 
   GeneratedColumn<int> get ratePaise =>
       $composableBuilder(column: $table.ratePaise, builder: (column) => column);
@@ -14038,6 +14252,7 @@ class $$PurchaseItemsTableTableManager
                 Value<int> batchId = const Value.absent(),
                 Value<int> qtyBase = const Value.absent(),
                 Value<int> freeBase = const Value.absent(),
+                Value<String> unitName = const Value.absent(),
                 Value<int> ratePaise = const Value.absent(),
                 Value<int> mrpPaise = const Value.absent(),
                 Value<int> pricePackUnits = const Value.absent(),
@@ -14050,6 +14265,7 @@ class $$PurchaseItemsTableTableManager
                 batchId: batchId,
                 qtyBase: qtyBase,
                 freeBase: freeBase,
+                unitName: unitName,
                 ratePaise: ratePaise,
                 mrpPaise: mrpPaise,
                 pricePackUnits: pricePackUnits,
@@ -14064,6 +14280,7 @@ class $$PurchaseItemsTableTableManager
                 required int batchId,
                 required int qtyBase,
                 Value<int> freeBase = const Value.absent(),
+                Value<String> unitName = const Value.absent(),
                 required int ratePaise,
                 required int mrpPaise,
                 required int pricePackUnits,
@@ -14076,6 +14293,7 @@ class $$PurchaseItemsTableTableManager
                 batchId: batchId,
                 qtyBase: qtyBase,
                 freeBase: freeBase,
+                unitName: unitName,
                 ratePaise: ratePaise,
                 mrpPaise: mrpPaise,
                 pricePackUnits: pricePackUnits,
@@ -14984,9 +15202,12 @@ typedef $$SalesTableProcessedTableManager =
 typedef $$SaleItemsTableCreateCompanionBuilder = SaleItemsCompanion Function({
   Value<int> id,
   required int saleId,
+  required int lineNo,
   required int productId,
   required int batchId,
   required int qtyBase,
+  required String unitName,
+  required int unitsPer,
   required int mrpPaise,
   required int pricePackUnits,
   Value<int> costPaise,
@@ -14999,9 +15220,12 @@ typedef $$SaleItemsTableCreateCompanionBuilder = SaleItemsCompanion Function({
 typedef $$SaleItemsTableUpdateCompanionBuilder = SaleItemsCompanion Function({
   Value<int> id,
   Value<int> saleId,
+  Value<int> lineNo,
   Value<int> productId,
   Value<int> batchId,
   Value<int> qtyBase,
+  Value<String> unitName,
+  Value<int> unitsPer,
   Value<int> mrpPaise,
   Value<int> pricePackUnits,
   Value<int> costPaise,
@@ -15082,8 +15306,23 @@ class $$SaleItemsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get lineNo => $composableBuilder(
+    column: $table.lineNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get qtyBase => $composableBuilder(
     column: $table.qtyBase,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitName => $composableBuilder(
+    column: $table.unitName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unitsPer => $composableBuilder(
+    column: $table.unitsPer,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15211,8 +15450,23 @@ class $$SaleItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get lineNo => $composableBuilder(
+    column: $table.lineNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get qtyBase => $composableBuilder(
     column: $table.qtyBase,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitName => $composableBuilder(
+    column: $table.unitName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unitsPer => $composableBuilder(
+    column: $table.unitsPer,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -15338,8 +15592,17 @@ class $$SaleItemsTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
+  GeneratedColumn<int> get lineNo =>
+      $composableBuilder(column: $table.lineNo, builder: (column) => column);
+
   GeneratedColumn<int> get qtyBase =>
       $composableBuilder(column: $table.qtyBase, builder: (column) => column);
+
+  GeneratedColumn<String> get unitName =>
+      $composableBuilder(column: $table.unitName, builder: (column) => column);
+
+  GeneratedColumn<int> get unitsPer =>
+      $composableBuilder(column: $table.unitsPer, builder: (column) => column);
 
   GeneratedColumn<int> get mrpPaise =>
       $composableBuilder(column: $table.mrpPaise, builder: (column) => column);
@@ -15473,9 +15736,12 @@ class $$SaleItemsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int> saleId = const Value.absent(),
+                Value<int> lineNo = const Value.absent(),
                 Value<int> productId = const Value.absent(),
                 Value<int> batchId = const Value.absent(),
                 Value<int> qtyBase = const Value.absent(),
+                Value<String> unitName = const Value.absent(),
+                Value<int> unitsPer = const Value.absent(),
                 Value<int> mrpPaise = const Value.absent(),
                 Value<int> pricePackUnits = const Value.absent(),
                 Value<int> costPaise = const Value.absent(),
@@ -15487,9 +15753,12 @@ class $$SaleItemsTableTableManager
               }) => SaleItemsCompanion(
                 id: id,
                 saleId: saleId,
+                lineNo: lineNo,
                 productId: productId,
                 batchId: batchId,
                 qtyBase: qtyBase,
+                unitName: unitName,
+                unitsPer: unitsPer,
                 mrpPaise: mrpPaise,
                 pricePackUnits: pricePackUnits,
                 costPaise: costPaise,
@@ -15503,9 +15772,12 @@ class $$SaleItemsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required int saleId,
+                required int lineNo,
                 required int productId,
                 required int batchId,
                 required int qtyBase,
+                required String unitName,
+                required int unitsPer,
                 required int mrpPaise,
                 required int pricePackUnits,
                 Value<int> costPaise = const Value.absent(),
@@ -15517,9 +15789,12 @@ class $$SaleItemsTableTableManager
               }) => SaleItemsCompanion.insert(
                 id: id,
                 saleId: saleId,
+                lineNo: lineNo,
                 productId: productId,
                 batchId: batchId,
                 qtyBase: qtyBase,
+                unitName: unitName,
+                unitsPer: unitsPer,
                 mrpPaise: mrpPaise,
                 pricePackUnits: pricePackUnits,
                 costPaise: costPaise,

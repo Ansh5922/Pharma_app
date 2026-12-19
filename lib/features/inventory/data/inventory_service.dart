@@ -56,6 +56,31 @@ class InventoryService {
     return r.read<int>('q');
   }
 
+  /// Recent operations of one movement type, newest first, with undo state.
+  Future<List<OpSummary>> recentOps(MovementType type, {int limit = 30}) async {
+    final rows = await db.customSelect(
+      'SELECT m.op_id, m.product_id, p.name, p.strength, m.source, '
+      'SUM(m.qty_delta) AS qty, MIN(m.created_at) AS at, MAX(m.id) AS last_id, '
+      'EXISTS (SELECT 1 FROM stock_movements u WHERE u.reverses_op_id = m.op_id) AS undone '
+      'FROM stock_movements m JOIN products p ON p.id = m.product_id '
+      'WHERE m.type = ? GROUP BY m.op_id, m.product_id ORDER BY last_id DESC LIMIT ?',
+      variables: [Variable.withString(type.name), Variable.withInt(limit)],
+      readsFrom: {db.stockMovements, db.products},
+    ).get();
+    return [
+      for (final r in rows)
+        OpSummary(
+          opId: r.read<String>('op_id'),
+          productId: r.read<int>('product_id'),
+          productName: [r.read<String>('name'), r.read<String>('strength')].where((s) => s.isNotEmpty).join(' '),
+          qtyDelta: r.read<int>('qty'),
+          createdAt: r.read<DateTime>('at'),
+          source: StockSource.values.byName(r.read<String>('source')),
+          undone: r.read<int>('undone') == 1,
+        ),
+    ];
+  }
+
   /// Latest operation of the current user that can still be undone.
   Future<UndoableOp?> lastUndoableOp() async {
     final r = await db.customSelect(
@@ -130,13 +155,15 @@ class InventoryService {
     int? batchId,
     MovementType type = MovementType.quickSale,
     String unitLabel = 'units',
+    int packSize = 1,
     Evidence? evidence,
   }) async {
     if (qtyBase <= 0) throw const StockException('Quantity must be more than zero');
     return db.transaction(() async {
       final replay = await _replay(opId);
       if (replay != null) return replay;
-      final allocs = await allocate(productId, qtyBase, batchId: batchId, unitLabel: unitLabel);
+      final allocs = await allocate(productId, qtyBase,
+          batchId: batchId, unitLabel: unitLabel, packSize: packSize);
       return _writeSaleMovements(
         opId: opId, productId: productId, allocs: allocs, type: type,
         source: source, evidence: evidence,
@@ -146,14 +173,152 @@ class InventoryService {
 
   /// FEFO allocation for [productId]. Public so billing can preview batches.
   Future<List<Allocation>> allocate(int productId, int qtyBase,
-      {int? batchId, String unitLabel = 'units'}) async {
+      {int? batchId, String unitLabel = 'units', int packSize = 1}) async {
     var stocks = await batchStocks(productId);
     if (batchId != null) {
       stocks = stocks.where((b) => b.batch.id == batchId).toList();
       if (stocks.isEmpty) throw const StockException('Batch not found for this product');
     }
-    return allocateFefo(stocks, qtyBase, _clock(), unitLabel: unitLabel);
+    return allocateFefo(stocks, qtyBase, _clock(), unitLabel: unitLabel, packSize: packSize);
   }
+
+  /// Writes the stock side of a bill. Called by BillingService INSIDE its own
+  /// transaction (drift nests it as a savepoint, so the bill row, items,
+  /// movements, khata and audit commit together or not at all). Allocations
+  /// were computed in that same transaction; each batch is re-checked here so
+  /// a batch can never go negative. The caller writes the audit row.
+  Future<StockOpResult> commitSaleStock({
+    required String opId,
+    required int saleId,
+    required Map<int, List<Allocation>> allocationsByProduct,
+    required StockSource source,
+  }) {
+    return db.transaction(() async {
+      final need = <int, int>{};
+      for (final allocs in allocationsByProduct.values) {
+        for (final a in allocs) {
+          need[a.batchId] = (need[a.batchId] ?? 0) + a.qty;
+        }
+      }
+      for (final e in need.entries) {
+        final have = await batchStock(e.key);
+        if (have < e.value) {
+          throw InsufficientStockException(
+            requested: e.value, available: have, expired: 0,
+            message: 'Stock changed: only $have left in a batch, please check the bill again',
+          );
+        }
+      }
+      final now = _clock();
+      final changes = <StockChange>[];
+      for (final entry in allocationsByProduct.entries) {
+        for (final a in entry.value) {
+          await _insertMovement(
+            opId: opId, batchId: a.batchId, productId: entry.key, qtyDelta: -a.qty,
+            type: MovementType.sale, source: source, now: now, refType: 'sale', refId: saleId,
+          );
+          changes.add(StockChange(a.batchId, entry.key, -a.qty));
+        }
+        await db.customUpdate(
+          'UPDATE products SET sale_count = sale_count + 1 WHERE id = ?',
+          variables: [Variable.withInt(entry.key)],
+          updates: {db.products},
+        );
+      }
+      return StockOpResult(
+        opId: opId,
+        changes: changes,
+        newStockByProduct: {
+          for (final p in allocationsByProduct.keys) p: await productStock(p),
+        },
+      );
+    });
+  }
+
+  /// Edits batch details (batch no, expiry, prices) and clears the
+  /// "verify batch" flag. If the new batch number already exists for the
+  /// product and [mergeIfExists] is true, the stock is moved into that batch
+  /// with a pair of adjustment movements (nothing is edited or deleted).
+  Future<BatchUpdateResult> updateBatch({
+    required String opId,
+    required int batchId,
+    required String batchNo,
+    required DateTime? expiry,
+    required int mrpPaise,
+    required int purchaseRatePaise,
+    bool mergeIfExists = false,
+  }) async {
+    final no = batchNo.trim().toUpperCase();
+    if (no.isEmpty) throw const StockException('Batch number cannot be empty');
+    return db.transaction(() async {
+      final b = await (db.select(db.batches)..where((x) => x.id.equals(batchId))).getSingleOrNull();
+      if (b == null) throw const StockException('Batch not found');
+      final other = await (db.select(db.batches)
+            ..where((x) => x.productId.equals(b.productId) & x.batchNo.equals(no) & x.id.equals(batchId).not()))
+          .getSingleOrNull();
+      final now = _clock();
+      if (other != null) {
+        if (!mergeIfExists) throw BatchExistsException(other.id, no);
+        final qty = await batchStock(batchId);
+        if (qty < 0) throw const StockException('This batch has negative stock and cannot be merged');
+        if (qty > 0) {
+          await _insertMovement(
+            opId: opId, batchId: batchId, productId: b.productId, qtyDelta: -qty,
+            type: MovementType.adjustment, source: StockSource.manual, now: now,
+            reason: 'merged into batch $no',
+          );
+          await _insertMovement(
+            opId: opId, batchId: other.id, productId: b.productId, qtyDelta: qty,
+            type: MovementType.adjustment, source: StockSource.manual, now: now,
+            reason: 'merged from batch ${b.batchNo}',
+          );
+        }
+        await (db.update(db.batches)..where((x) => x.id.equals(other.id))).write(BatchesCompanion(
+          expiry: Value(expiry),
+          mrpPaise: Value(mrpPaise),
+          purchaseRatePaise: Value(purchaseRatePaise),
+          needsVerification: const Value(false),
+        ));
+        await (db.update(db.batches)..where((x) => x.id.equals(batchId)))
+            .write(const BatchesCompanion(needsVerification: Value(false)));
+        await audit.append(actor, AuditEntryData(
+          action: 'batch.merge',
+          entity: 'batch',
+          entityId: '$batchId',
+          source: StockSource.manual.name,
+          before: _batchJson(b),
+          after: {'mergedInto': other.id, 'batchNo': no, 'qtyMoved': qty, 'opId': opId},
+        ));
+        return BatchUpdateResult(other.id, merged: true);
+      }
+      await (db.update(db.batches)..where((x) => x.id.equals(batchId))).write(BatchesCompanion(
+        batchNo: Value(no),
+        expiry: Value(expiry),
+        mrpPaise: Value(mrpPaise),
+        purchaseRatePaise: Value(purchaseRatePaise),
+        needsVerification: const Value(false),
+      ));
+      final after = await (db.select(db.batches)..where((x) => x.id.equals(batchId))).getSingle();
+      await audit.append(actor, AuditEntryData(
+        action: b.needsVerification ? 'batch.verify' : 'batch.update',
+        entity: 'batch',
+        entityId: '$batchId',
+        source: StockSource.manual.name,
+        before: _batchJson(b),
+        after: _batchJson(after),
+      ));
+      return BatchUpdateResult(batchId, merged: false);
+    });
+  }
+
+  static Map<String, Object?> _batchJson(StockBatch b) => {
+        'batchNo': b.batchNo,
+        'expiry': b.expiry?.toIso8601String(),
+        'mrpPaise': b.mrpPaise,
+        'purchaseRatePaise': b.purchaseRatePaise,
+        'pricePackUnits': b.pricePackUnits,
+        'needsVerification': b.needsVerification,
+      };
 
   /// Writes sale movements for pre-computed allocations. Must be called inside
   /// a transaction (used by [sell] and by billing's recordSale).
@@ -378,6 +543,7 @@ class InventoryService {
               pricePackUnits: l.pricePackUnits,
               gstBp: Value(l.gstBp),
               amountPaise: l.amountPaise,
+              unitName: Value(l.unitName),
             ));
         final qty = l.qtyBase + l.freeBase;
         await _insertMovement(

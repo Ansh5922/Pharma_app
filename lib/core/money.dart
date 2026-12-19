@@ -47,3 +47,11 @@ String formatRupees(int paise, {bool symbol = true}) {
   }
   return '${neg ? '-' : ''}${symbol ? '₹' : ''}$grouped.$p';
 }
+
+/// Basis points as a percent label: 500 -> "5%", 750 -> "7.5%", 1250 -> "12.5%".
+String formatPercentBp(int bp) {
+  final whole = bp ~/ 100, frac = bp % 100;
+  if (frac == 0) return '$whole%';
+  final f = frac.toString().padLeft(2, '0').replaceAll(RegExp(r'0$'), '');
+  return '$whole.$f%';
+}

@@ -1,0 +1,161 @@
+import 'dart:io';
+
+import 'package:chemist_voice/app/providers.dart';
+import 'package:chemist_voice/core/audit/audit_logger.dart';
+import 'package:chemist_voice/core/db/app_database.dart';
+import 'package:chemist_voice/features/inventory/data/inventory_service.dart';
+import 'package:chemist_voice/main.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+void main() {
+  late AppDatabase db;
+  late BootResult boot0;
+
+  Future<void> start(WidgetTester tester) async {
+    // A typical budget Android phone: 720x1600 px at 2.0 → 360x800 dp.
+    tester.view.physicalSize = const Size(720, 1600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      boot0 = await boot(database: db, seedJson: File('assets/seed/medicines.json').readAsStringSync());
+    });
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        actorProvider.overrideWith(
+            () => ActorNotifier(ActorContext(userId: boot0.userId, deviceId: boot0.deviceId))),
+      ],
+      child: const ChemistVoiceApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    final f = find.text(text).first;
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> finish(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 10)); // let snackbars time out
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(db.close);
+  }
+
+  testWidgets('home shows the main actions and the shop setup prompt', (tester) async {
+    await start(tester);
+    expect(find.text('New bill'), findsOneWidget);
+    expect(find.text('Quick sale'), findsOneWidget);
+    expect(find.text('Stock'), findsOneWidget);
+    expect(find.text('Add your shop details'), findsOneWidget);
+    expect(find.text('Owner'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('stock list pages through the seeded catalogue', (tester) async {
+    await start(tester);
+    await tapText(tester, 'Stock');
+    expect(find.text('A to Z NS'), findsOneWidget); // first alphabetically
+    expect(find.text('Out of stock'), findsWidgets);
+    await finish(tester);
+  });
+
+  /// Buys 2 strips (30 tablets) of Dolo 650 at MRP ₹30 a strip.
+  Future<(int, InventoryService)> stockDolo(WidgetTester tester) async {
+    late int dolo;
+    late InventoryService inv;
+    await tester.runAsync(() async {
+      dolo = (await (db.select(db.products)..where((p) => p.name.equals('Dolo') & p.strength.equals('650')))
+              .getSingle())
+          .id;
+      inv = InventoryService(db, ActorContext(userId: boot0.userId, deviceId: boot0.deviceId));
+      await inv.recordPurchase(PurchaseDraft(
+        uuid: const Uuid().v4(),
+        totalPaise: 0,
+        source: StockSource.manual,
+        lines: [
+          PurchaseLineDraft(productId: dolo, batchNo: 'T1', expiry: DateTime(2030, 1, 31), qtyBase: 30,
+              ratePaise: 2000, mrpPaise: 3000, pricePackUnits: 15, amountPaise: 4000),
+        ],
+      ));
+    });
+    return (dolo, inv);
+  }
+
+  Future<int> stockOf(WidgetTester tester, InventoryService inv, int productId) async {
+    int? stock;
+    await tester.runAsync(() async => stock = await inv.productStock(productId));
+    return stock!;
+  }
+
+  Future<void> search(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pump(const Duration(milliseconds: 300)); // search debounce
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('quick sale: find, sell one strip, then undo', (tester) async {
+    await start(tester);
+    final (dolo, inv) = await stockDolo(tester);
+
+    await tapText(tester, 'Quick sale');
+    await search(tester, 'dolo 650');
+    await tapText(tester, 'Dolo 650');
+    expect(find.text('Sell 1 strip'), findsOneWidget);
+
+    await tapText(tester, 'Sell 1 strip');
+    expect(find.textContaining('Sold 1 strip Dolo 650'), findsOneWidget);
+    expect(await stockOf(tester, inv, dolo), 15);
+
+    await tester.tap(find.text('UNDO'));
+    await tester.pumpAndSettle();
+    expect(await stockOf(tester, inv, dolo), 30);
+    expect(find.text('Undone'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('bill: add by search, bump qty, save, stock goes down', (tester) async {
+    await start(tester);
+    final (dolo, inv) = await stockDolo(tester);
+
+    await tapText(tester, 'New bill');
+    expect(find.text('Search or scan to add medicines'), findsOneWidget);
+    await search(tester, 'dolo');
+    await tapText(tester, 'Dolo 650');
+    expect(find.text('Save bill   ₹30.00'), findsOneWidget);
+
+    await search(tester, 'dolo 650');
+    await tapText(tester, 'Dolo 650'); // same medicine again → 2 strips on one line
+    expect(find.text('Save bill   ₹60.00'), findsOneWidget);
+    expect(find.textContaining('1 item'), findsOneWidget);
+
+    await tester.tap(find.text('Save bill   ₹60.00'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50)); // the PDF spinner never settles
+    }
+    expect(find.text('Bill saved · ₹60.00 · Cash'), findsOneWidget);
+    expect(await stockOf(tester, inv, dolo), 0);
+    await finish(tester);
+  });
+
+  testWidgets('large system font (130%): home and a bill line still fit', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester);
+    await stockDolo(tester);
+    await tapText(tester, 'New bill');
+    await search(tester, 'dolo 650');
+    await tapText(tester, 'Dolo 650');
+    expect(find.text('Save bill   ₹30.00'), findsOneWidget);
+    // Any RenderFlex overflow above fails this test.
+    await finish(tester);
+  });
+}

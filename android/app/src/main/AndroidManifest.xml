@@ -1,8 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- allowBackup=false: shop and customer data must not leave the phone through
+         Android's automatic cloud backup (the app is offline-only, no cloud sync).
+         Backups are made explicitly from inside the app (milestone M5). -->
     <application
-        android:label="chemist_voice"
+        android:label="ChemistVoice"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"

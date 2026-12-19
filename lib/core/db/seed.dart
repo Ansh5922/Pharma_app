@@ -12,39 +12,6 @@ const kSettingDeviceId = 'device_id';
 const kSettingSeededVersion = 'seed_version';
 const kSeedVersion = 1;
 
-/// Base unit name for a product form ("syrup" is sold by the bottle).
-String baseUnitForForm(String form) => switch (form.toLowerCase()) {
-      'tablet' => 'tablet',
-      'capsule' => 'capsule',
-      'syrup' || 'drops' || 'spray' => 'bottle',
-      'cream' || 'ointment' || 'gel' => 'tube',
-      'balm' || 'powder' => 'piece',
-      'injection' || 'vial' => 'vial',
-      'sachet' => 'sachet',
-      'inhaler' => 'inhaler',
-      'respule' => 'respule',
-      _ => 'piece',
-    };
-
-/// Builds pack levels from a seed row's numbers.
-/// `unitsPerPack` = tablets per strip (or bottle of 120 tablets),
-/// `packsPerBox` = strips per box; for non-strip items `packsPerBox` = units per box.
-PackUnits packUnitsForSeed(String form, int unitsPerPack, int packsPerBox, String packName) {
-  final base = baseUnitForForm(form);
-  if (unitsPerPack > 1) {
-    return PackUnits.standard(
-      base: base,
-      perStrip: unitsPerPack,
-      stripName: packName,
-      stripsPerBox: packsPerBox,
-    );
-  }
-  if (packsPerBox > 1) {
-    return PackUnits([PackLevel(base, 1, isDefaultSale: true), PackLevel('box', packsPerBox)]);
-  }
-  return PackUnits([PackLevel(base, 1, isDefaultSale: true)]);
-}
-
 String hashPin(String pin) => sha256.convert(utf8.encode('chemistvoice-pin:$pin')).toString();
 
 /// Idempotent first-launch setup: device id, default users, medicine catalogue.
@@ -96,7 +63,7 @@ class Seeder {
               compositionNorm: Value(normalizeText(composition)),
               gstBp: Value((gst * 100).round()),
             ));
-        final pack = packUnitsForSeed(form, perPack, perBox, packName);
+        final pack = buildPackUnits(base: baseUnitForForm(form), unitsPerPack: perPack, packName: packName, packsPerBox: perBox);
         for (final l in pack.levels) {
           await db.into(db.packLevels).insert(PackLevelsCompanion.insert(
                 productId: pid,

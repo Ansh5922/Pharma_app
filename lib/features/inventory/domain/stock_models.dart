@@ -25,6 +25,22 @@ class InsufficientStockException extends StockException {
   final int expired;
 }
 
+/// Thrown by updateBatch when the new batch number already exists; the UI
+/// asks the user whether to merge.
+class BatchExistsException extends StockException {
+  const BatchExistsException(this.existingBatchId, String batchNo)
+      : super('Batch $batchNo already exists for this medicine');
+  final int existingBatchId;
+}
+
+class BatchUpdateResult {
+  const BatchUpdateResult(this.batchId, {required this.merged});
+
+  /// The batch that now holds the stock.
+  final int batchId;
+  final bool merged;
+}
+
 class NothingToUndoException extends StockException {
   const NothingToUndoException() : super('Nothing to undo');
 }
@@ -93,8 +109,14 @@ class StockOpResult {
 /// FEFO: earliest expiry first, spilling into later batches. Expired batches
 /// are never sold. Undated batches go last. Ties: oldest batch first.
 /// Throws [InsufficientStockException] instead of ever going negative.
+///
+/// [packSize] > 1 means the customer gets whole packs (e.g. strips of 15).
+/// A physical strip never spans two batches, so whole packs are taken from
+/// batches that still hold a full pack, in FEFO order; loose remainders in an
+/// earlier batch are skipped. Only when there are not enough whole packs does
+/// it fall back to plain FEFO for the rest. Loose sales (packSize 1) are plain FEFO.
 List<Allocation> allocateFefo(List<BatchStock> batches, int qty, DateTime today,
-    {String unitLabel = 'units'}) {
+    {String unitLabel = 'units', int packSize = 1}) {
   if (qty <= 0) throw const StockException('Quantity must be more than zero');
   final sellable = batches.where((b) => b.qty > 0 && !b.isExpiredOn(today)).toList()
     ..sort((a, b) {
@@ -120,15 +142,32 @@ List<Allocation> allocateFefo(List<BatchStock> batches, int qty, DateTime today,
       message: 'Only $available $unitLabel in stock, cannot sell $qty$extra',
     );
   }
-  final out = <Allocation>[];
+  final taken = <int, int>{};
   var rest = qty;
+  if (packSize > 1 && qty % packSize == 0) {
+    for (final b in sellable) {
+      if (rest == 0) break;
+      final packs = b.qty ~/ packSize;
+      if (packs == 0) continue;
+      final want = rest ~/ packSize;
+      final take = (want < packs ? want : packs) * packSize;
+      taken[b.batch.id] = take;
+      rest -= take;
+    }
+  }
   for (final b in sellable) {
     if (rest == 0) break;
-    final take = rest < b.qty ? rest : b.qty;
-    out.add(Allocation(b.batch.id, take));
+    final left = b.qty - (taken[b.batch.id] ?? 0);
+    if (left <= 0) continue;
+    final take = rest < left ? rest : left;
+    taken[b.batch.id] = (taken[b.batch.id] ?? 0) + take;
     rest -= take;
   }
-  return out;
+  // Report in FEFO order.
+  return [
+    for (final b in sellable)
+      if ((taken[b.batch.id] ?? 0) > 0) Allocation(b.batch.id, taken[b.batch.id]!),
+  ];
 }
 
 class PurchaseLineDraft {
@@ -143,6 +182,7 @@ class PurchaseLineDraft {
     required this.pricePackUnits,
     this.gstBp = 0,
     required this.amountPaise,
+    this.unitName = '',
   });
 
   final int productId;
@@ -157,6 +197,9 @@ class PurchaseLineDraft {
   final int pricePackUnits;
   final int gstBp;
   final int amountPaise;
+
+  /// Pack the line was bought in, e.g. "strip" (display only).
+  final String unitName;
 }
 
 class PurchaseDraft {
@@ -186,6 +229,26 @@ class PurchaseResult {
   final int purchaseId;
   final StockOpResult stock;
   final bool replayed;
+}
+
+/// One logical stock operation for "recent activity" lists (e.g. quick sales).
+class OpSummary {
+  const OpSummary({
+    required this.opId,
+    required this.productId,
+    required this.productName,
+    required this.qtyDelta,
+    required this.createdAt,
+    required this.source,
+    required this.undone,
+  });
+  final String opId;
+  final int productId;
+  final String productName;
+  final int qtyDelta;
+  final DateTime createdAt;
+  final StockSource source;
+  final bool undone;
 }
 
 /// Summary of the most recent undoable operation, for "Undo: ..." UI.

@@ -1,62 +1,136 @@
 import 'package:drift/drift.dart' show TableOrViewStatements;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'app/providers.dart';
+import 'app/router.dart';
+import 'app/theme.dart';
 import 'core/audit/audit_logger.dart';
 import 'core/db/app_database.dart';
 import 'core/db/seed.dart';
+import 'core/log/app_log.dart';
+import 'features/settings/data/settings_repository.dart';
 
-// M1 bootstrap: opens the database, seeds on first launch, and shows a status
-// screen. Navigation, theming and the real screens arrive in M2.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final db = AppDatabase();
-  final seeder = Seeder(db);
-  final deviceId = await seeder.ensureDeviceId();
-  await seeder.ensureUsers();
-  await seeder.seedProducts(await rootBundle.loadString('assets/seed/medicines.json'));
-  final owner = await (db.select(db.users)..where((u) => u.role.equalsValue(UserRole.owner)))
-      .getSingle();
-
-  runApp(ProviderScope(
-    overrides: [
-      databaseProvider.overrideWithValue(db),
-      actorProvider.overrideWith(() => ActorNotifier(ActorContext(userId: owner.id, deviceId: deviceId))),
-    ],
-    child: const ChemistVoiceApp(),
-  ));
+  try {
+    await AppLog.init(await getApplicationSupportDirectory());
+  } catch (_) {
+    // Logging is best effort; never block startup on it.
+  }
+  AppLog.installGlobalHandlers();
+  runApp(const BootApp());
 }
 
-class ChemistVoiceApp extends StatelessWidget {
-  const ChemistVoiceApp({super.key});
+class BootResult {
+  const BootResult(this.db, this.deviceId, this.userId);
+  final AppDatabase db;
+  final String deviceId;
+  final int userId;
+}
+
+/// Opens the database, seeds the catalogue on first launch, restores the last user.
+Future<BootResult> boot({AppDatabase? database, String? seedJson}) async {
+  final db = database ?? AppDatabase();
+  try {
+    final seeder = Seeder(db);
+    final deviceId = await seeder.ensureDeviceId();
+    await seeder.ensureUsers();
+    await seeder.seedProducts(seedJson ?? await rootBundle.loadString('assets/seed/medicines.json'));
+    final saved = int.tryParse(await db.getSetting(kSettingCurrentUser) ?? '');
+    final users = await db.users.select().get();
+    final user = users.where((u) => u.id == saved && u.active).firstOrNull ??
+        users.firstWhere((u) => u.role == UserRole.owner);
+    AppLog.info('Started. user=${user.id}');
+    return BootResult(db, deviceId, user.id);
+  } catch (e, st) {
+    AppLog.error('Startup failed', e, st);
+    await db.close();
+    rethrow;
+  }
+}
+
+class BootApp extends StatefulWidget {
+  const BootApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'ChemistVoice',
-        theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-        home: const _StatusScreen(),
+  State<BootApp> createState() => _BootAppState();
+}
+
+class _BootAppState extends State<BootApp> {
+  late Future<BootResult> _boot = boot();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<BootResult>(
+        future: _boot,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return MaterialApp(
+              theme: buildTheme(),
+              home: _BootError(onRetry: () => setState(() => _boot = boot())),
+            );
+          }
+          if (!snap.hasData) return MaterialApp(theme: buildTheme(), home: const _Splash());
+          final b = snap.data!;
+          return ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(b.db),
+              actorProvider.overrideWith(() => ActorNotifier(ActorContext(userId: b.userId, deviceId: b.deviceId))),
+            ],
+            child: const ChemistVoiceApp(),
+          );
+        },
       );
 }
 
-class _StatusScreen extends ConsumerWidget {
-  const _StatusScreen();
+class ChemistVoiceApp extends ConsumerWidget {
+  const ChemistVoiceApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final db = ref.watch(databaseProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('ChemistVoice')),
-      body: Center(
-        child: FutureBuilder<int>(
-          future: db.products.count().getSingle(),
-          builder: (context, snap) => Text(
-            snap.hasData ? '${snap.data} medicines loaded' : 'Loading…',
-            style: Theme.of(context).textTheme.headlineSmall,
+  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
+        title: 'ChemistVoice',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        routerConfig: ref.watch(routerProvider),
+      );
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Getting your shop ready…', style: TextStyle(fontSize: 18)),
+          ]),
+        ),
+      );
+}
+
+class _BootError extends StatelessWidget {
+  const _BootError({required this.onRetry});
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.error_outline, size: 48),
+              const SizedBox(height: 12),
+              const Text(
+                'The app could not open its data. If the phone is almost full, free some space and try again.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: onRetry, child: const Text('Try again')),
+            ]),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

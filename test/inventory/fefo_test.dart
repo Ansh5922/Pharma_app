@@ -52,6 +52,36 @@ void main() {
     expect(() => allocateFefo([], 1, today), throwsA(isA<InsufficientStockException>()));
   });
 
+  group('whole packs (strips) never span batches', () {
+    test('1 strip skips loose tablets left in the earlier batch', () {
+      // Batch 1 (earlier) has 4 loose tablets, batch 2 has full strips of 15.
+      final r = allocateFefo([b(1, DateTime(2027, 1, 31), 4), b(2, DateTime(2027, 6, 30), 45)], 15, today, packSize: 15);
+      expect(r, [const Allocation(2, 15)]);
+    });
+
+    test('takes whole strips FEFO across batches', () {
+      final r = allocateFefo([b(1, DateTime(2027, 1, 31), 34), b(2, DateTime(2027, 6, 30), 45)], 45, today, packSize: 15);
+      // batch 1 holds 2 full strips (30) + 4 loose; the 3rd strip comes from batch 2
+      expect(r, [const Allocation(1, 30), const Allocation(2, 15)]);
+    });
+
+    test('falls back to plain FEFO when there are not enough whole strips', () {
+      // 4 + 11 tablets: no full strip anywhere, but 15 tablets exist
+      final r = allocateFefo([b(1, DateTime(2027, 1, 31), 4), b(2, DateTime(2027, 6, 30), 11)], 15, today, packSize: 15);
+      expect(r, [const Allocation(1, 4), const Allocation(2, 11)]);
+    });
+
+    test('loose tablets still use plain FEFO', () {
+      final r = allocateFefo([b(1, DateTime(2027, 1, 31), 4), b(2, DateTime(2027, 6, 30), 45)], 7, today);
+      expect(r, [const Allocation(1, 4), const Allocation(2, 3)]);
+    });
+
+    test('quantity that is not a whole number of packs uses plain FEFO', () {
+      final r = allocateFefo([b(1, DateTime(2027, 1, 31), 4), b(2, DateTime(2027, 6, 30), 45)], 16, today, packSize: 15);
+      expect(r, [const Allocation(1, 4), const Allocation(2, 12)]);
+    });
+  });
+
   test('same expiry: older batch id first', () {
     final e = DateTime(2027, 2, 28);
     expect(allocateFefo([b(9, e, 5), b(4, e, 5)], 6, today), [const Allocation(4, 5), const Allocation(9, 1)]);

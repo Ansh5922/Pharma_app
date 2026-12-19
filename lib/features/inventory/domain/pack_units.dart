@@ -63,6 +63,11 @@ class PackUnits {
     return null;
   }
 
+  /// Name of the level holding exactly [unitsPer] base units ("strip"),
+  /// e.g. for labelling a price "per strip". Falls back to "15 units".
+  String levelName(int unitsPer) =>
+      levels.where((l) => l.unitsPer == unitsPer).firstOrNull?.name ?? '$unitsPer units';
+
   /// Converts `qty` of `levelName` to base units. Throws if the level is unknown.
   int toBase(int qty, String levelName) {
     final l = level(levelName);
@@ -102,6 +107,45 @@ class PackUnits {
     final parts = split(baseQty, maxLevel: cap);
     return parts.map((p) => '${p.$2} ${pluralUnit(p.$1.name, p.$2)}').join(' + ');
   }
+}
+
+/// Medicine forms offered in the product form.
+const kProductForms = [
+  'tablet', 'capsule', 'syrup', 'suspension', 'drops', 'injection', 'vial', 'cream', 'ointment',
+  'gel', 'powder', 'sachet', 'inhaler', 'respule', 'spray', 'balm', 'soap', 'piece',
+];
+
+/// Base (smallest sellable) unit for a form; syrups are sold by the bottle.
+String baseUnitForForm(String form) => switch (form.toLowerCase()) {
+      'tablet' => 'tablet',
+      'capsule' => 'capsule',
+      'syrup' || 'suspension' || 'drops' || 'spray' => 'bottle',
+      'cream' || 'ointment' || 'gel' => 'tube',
+      'balm' || 'powder' || 'soap' => 'piece',
+      'injection' || 'vial' => 'vial',
+      'sachet' => 'sachet',
+      'inhaler' => 'inhaler',
+      'respule' => 'respule',
+      _ => 'piece',
+    };
+
+/// Builds a pack hierarchy from simple numbers:
+/// [unitsPerPack] base units in one [packName] (15 tablets per strip, or 120
+/// per bottle) and [packsPerBox] packs per box. For items with no inner pack
+/// (syrups), [packsPerBox] is units per box.
+PackUnits buildPackUnits({
+  required String base,
+  int unitsPerPack = 1,
+  String packName = 'strip',
+  int packsPerBox = 0,
+}) {
+  if (unitsPerPack > 1) {
+    return PackUnits.standard(base: base, perStrip: unitsPerPack, stripName: packName, stripsPerBox: packsPerBox);
+  }
+  if (packsPerBox > 1) {
+    return PackUnits([PackLevel(base, 1, isDefaultSale: true), PackLevel('box', packsPerBox)]);
+  }
+  return PackUnits([PackLevel(base, 1, isDefaultSale: true)]);
 }
 
 const _unitSynonyms = <String, String>{

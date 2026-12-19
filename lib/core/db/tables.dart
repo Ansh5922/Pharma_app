@@ -96,7 +96,8 @@ class Batches extends Table {
 /// Append-only ledger. Current stock of a batch = SUM(qtyDelta).
 /// UPDATE and DELETE are blocked by triggers (see AppDatabase migration).
 @TableIndex(name: 'idx_movements_batch', columns: {#batchId, #qtyDelta})
-@TableIndex(name: 'idx_movements_product', columns: {#productId})
+@TableIndex(name: 'idx_movements_product', columns: {#productId, #qtyDelta})
+@TableIndex(name: 'idx_movements_type_created', columns: {#type, #createdAt})
 @TableIndex(name: 'idx_movements_op', columns: {#opId})
 @TableIndex(name: 'idx_movements_reverses', columns: {#reversesOpId})
 @TableIndex(name: 'idx_movements_created', columns: {#createdAt})
@@ -169,6 +170,9 @@ class PurchaseItems extends Table {
   IntColumn get batchId => integer().references(Batches, #id)();
   IntColumn get qtyBase => integer()();
   IntColumn get freeBase => integer().withDefault(const Constant(0))();
+
+  /// Pack the line was bought in ("strip"); rate/MRP are per [pricePackUnits].
+  TextColumn get unitName => text().withDefault(const Constant(''))();
   IntColumn get ratePaise => integer()();
   IntColumn get mrpPaise => integer()();
   IntColumn get pricePackUnits => integer()();
@@ -178,7 +182,7 @@ class PurchaseItems extends Table {
 
 @TableIndex(name: 'idx_sales_created', columns: {#createdAt})
 @TableIndex(name: 'idx_sales_customer', columns: {#customerId})
-@TableIndex(name: 'idx_sales_invoice', columns: {#invoiceNo})
+@TableIndex(name: 'idx_sales_invoice', columns: {#invoiceNo}, unique: true)
 class Sales extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get uuid => text().unique()();
@@ -206,9 +210,16 @@ class Sales extends Table {
 class SaleItems extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get saleId => integer().references(Sales, #id)();
+
+  /// Bill line this item belongs to (one line may span several batches).
+  IntColumn get lineNo => integer()();
   IntColumn get productId => integer().references(Products, #id)();
   IntColumn get batchId => integer().references(Batches, #id)();
   IntColumn get qtyBase => integer()();
+
+  /// Unit the line was sold in, kept for faithful reprints ("strip" x 15).
+  TextColumn get unitName => text()();
+  IntColumn get unitsPer => integer()();
   IntColumn get mrpPaise => integer()();
   IntColumn get pricePackUnits => integer()();
   IntColumn get costPaise => integer().withDefault(const Constant(0))();
