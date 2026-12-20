@@ -212,6 +212,9 @@ class BillController extends Notifier<BillState> {
     _update(state.draft.copyWith(lines: lines));
   }
 
+  /// Puts the lines back as they were (undo of a voice-added line).
+  void setLines(List<BillLineInput> lines) => _update(state.draft.copyWith(lines: lines));
+
   void removeLine(int index) {
     final lines = [...state.draft.lines]..removeAt(index);
     _update(state.draft.copyWith(lines: lines));

@@ -15,6 +15,7 @@ import '../features/purchase/presentation/purchase_entry_screen.dart';
 import '../features/purchase/presentation/purchase_list_screen.dart';
 import '../features/settings/presentation/settings_screens.dart';
 import '../features/vision/presentation/barcode_scan_screen.dart';
+import '../features/voice/presentation/voice_screens.dart';
 import 'global_search_screen.dart';
 import 'home_screen.dart';
 
@@ -75,6 +76,14 @@ final routerProvider = Provider<GoRouter>((ref) => GoRouter(
           routes: [
             GoRoute(path: 'shop', builder: (c, s) => const ShopProfileScreen()),
             GoRoute(path: 'log', builder: (c, s) => const LogScreen()),
+            GoRoute(
+              path: 'voice',
+              builder: (c, s) => const VoiceSettingsScreen(),
+              routes: [
+                GoRoute(path: 'teach', builder: (c, s) => const TeachNameScreen()),
+                GoRoute(path: 'debug', builder: (c, s) => const VoiceDebugScreen()),
+              ],
+            ),
           ],
         ),
       ],

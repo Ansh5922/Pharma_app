@@ -44,6 +44,12 @@ class SettingsScreen extends ConsumerWidget {
           onTap: () => context.push('/settings/shop'),
         ),
         ListTile(
+          leading: const Icon(Icons.mic),
+          title: const Text('Voice'),
+          subtitle: const Text('Speech model, shop mode, teach names'),
+          onTap: () => context.push('/settings/voice'),
+        ),
+        ListTile(
           leading: const Icon(Icons.switch_account),
           title: const Text('Switch user'),
           subtitle: Text('Now: ${user?.name ?? '-'}'),

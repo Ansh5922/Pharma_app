@@ -1,0 +1,19 @@
+name: voice_native
+description: "ChemistVoice native helpers: official Vosk Android library (background-thread decoding, freeable models), Android text-to-speech, free storage."
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.chemistvoice.voice_native
+        pluginClass: VoiceNativePlugin

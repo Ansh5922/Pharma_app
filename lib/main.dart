@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show TableOrViewStatements;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,8 @@ import 'core/db/app_database.dart';
 import 'core/db/seed.dart';
 import 'core/log/app_log.dart';
 import 'features/settings/data/settings_repository.dart';
+import 'features/voice/presentation/voice_overlay.dart';
+import 'features/voice/presentation/voice_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +48,12 @@ Future<BootResult> boot({AppDatabase? database, String? seedJson}) async {
     final user = users.where((u) => u.id == saved && u.active).firstOrNull ??
         users.firstWhere((u) => u.role == UserRole.owner);
     AppLog.info('Started. user=${user.id}');
+    // Audio evidence is kept 90 days; transcripts stay in the audit log.
+    if (database == null) {
+      unawaited(getApplicationSupportDirectory()
+          .then((d) => purgeVoiceClips(VoicePaths(models: '', clips: '${d.path}/voice_clips')))
+          .catchError((Object e) => AppLog.warn('Clip purge failed: $e')));
+    }
     return BootResult(db, deviceId, user.id);
   } catch (e, st) {
     AppLog.error('Startup failed', e, st);
@@ -94,6 +104,7 @@ class ChemistVoiceApp extends ConsumerWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         routerConfig: ref.watch(routerProvider),
+        builder: (context, child) => VoiceOverlayHost(child: child ?? const SizedBox.shrink()),
       );
 }
 

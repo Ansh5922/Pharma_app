@@ -13,6 +13,7 @@ import '../../inventory/domain/pack_units.dart';
 import '../../inventory/presentation/product_widgets.dart';
 import '../../parties/presentation/party_dialogs.dart';
 import '../domain/bill_models.dart';
+import '../../voice/presentation/voice_controller.dart';
 import 'bill_controller.dart';
 
 class BillingScreen extends ConsumerStatefulWidget {
@@ -22,24 +23,40 @@ class BillingScreen extends ConsumerStatefulWidget {
   ConsumerState<BillingScreen> createState() => _BillingScreenState();
 }
 
-class _BillingScreenState extends ConsumerState<BillingScreen> {
+class _BillingScreenState extends ConsumerState<BillingScreen> implements VoiceSaleTarget {
   final _search = TextEditingController();
   String _query = '';
   bool _saving = false;
   Object? _initError;
+  late final VoiceController _voice;
 
   BillController get _c => ref.read(billControllerProvider.notifier);
 
   @override
   void initState() {
     super.initState();
+    // While a bill is open, "Dolo do patta" by voice adds a bill line.
+    _voice = ref.read(voiceControllerProvider.notifier)..saleTarget = this;
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
   }
 
   @override
   void dispose() {
+    if (identical(_voice.saleTarget, this)) _voice.saleTarget = null;
     _search.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<Future<void> Function()> addToBill(int productId, PackLevel level, int qtyBase) async {
+    final before = ref.read(billControllerProvider).draft.lines;
+    if (qtyBase % level.unitsPer == 0) {
+      await _c.addProduct(productId, unitName: level.name, qty: qtyBase ~/ level.unitsPer);
+    } else {
+      final pack = await ref.read(productRepositoryProvider).packUnits(productId);
+      await _c.addProduct(productId, unitName: pack.base.name, qty: qtyBase);
+    }
+    return () async => _c.setLines(before);
   }
 
   Future<void> _init() async {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/money.dart';
 import '../features/settings/presentation/user_switch.dart';
+import '../features/voice/presentation/voice_overlay.dart';
 import 'providers.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -58,6 +59,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
+        const HomeVoicePanel(),
         Card(
           child: ListTile(
             leading: const Icon(Icons.today, size: 32),

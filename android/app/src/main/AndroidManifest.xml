@@ -1,4 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Voice. The microphone is only opened while the user is speaking a command. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- "Start Shop" foreground service (type microphone), started only from the
+         foreground after RECORD_AUDIO is granted. Never started at boot. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only for the first-run speech model download. Every feature works offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- flutter_foreground_task declares a boot receiver; the spec forbids starting the
+         microphone service at boot, so it is removed from the merged manifest. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+
     <!-- allowBackup=false: shop and customer data must not leave the phone through
          Android's automatic cloud backup (the app is offline-only, no cloud sync).
          Backups are made explicitly from inside the app (milestone M5). -->
@@ -29,6 +45,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- Do not rename: flutter_foreground_task looks this service up by name. -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
+
+        <receiver
+            android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"
+            tools:node="remove" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -44,6 +71,14 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Phone's on-device speech recogniser (speech_to_text). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- Spoken read-back (flutter_tts). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 </manifest>

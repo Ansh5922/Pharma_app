@@ -4,6 +4,7 @@ import 'package:chemist_voice/app/providers.dart';
 import 'package:chemist_voice/core/audit/audit_logger.dart';
 import 'package:chemist_voice/core/db/app_database.dart';
 import 'package:chemist_voice/features/inventory/data/inventory_service.dart';
+import 'package:chemist_voice/features/voice/presentation/voice_controller.dart';
 import 'package:chemist_voice/main.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -37,6 +38,10 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
+    if (find.text(text).evaluate().isEmpty) {
+      // Lazily built list: scroll until the item exists.
+      await tester.scrollUntilVisible(find.text(text), 200, scrollable: find.byType(Scrollable).first);
+    }
     final f = find.text(text).first;
     await tester.ensureVisible(f);
     await tester.pumpAndSettle();
@@ -158,4 +163,44 @@ void main() {
     // Any RenderFlex overflow above fails this test.
     await finish(tester);
   });
+
+  /// Lets real async work (isolate, database) and fake-time widget work
+  /// interleave until the voice controller is done thinking.
+  Future<void> settleVoice(WidgetTester tester, ProviderContainer c) async {
+    for (var i = 0; i < 200; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 10));
+      final s = c.read(voiceControllerProvider);
+      if (s is! VoiceThinking && i > 5) return;
+    }
+  }
+
+  testWidgets('voice: card shows name, form and new stock; Undo reverses it; choices are tappable', (tester) async {
+    await start(tester);
+    final (dolo, inv) = await stockDolo(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(ChemistVoiceApp)));
+    final voice = container.read(voiceControllerProvider.notifier);
+
+    voice.handleTranscript('dolo 650 do patta becha');
+    await settleVoice(tester, container);
+    expect(find.text('Sold 2 strips Dolo 650'), findsOneWidget);
+    expect(find.text('Dolo 650 · Tablet'), findsOneWidget);
+    expect(find.text('Stock now: out of stock'), findsOneWidget);
+    expect(await stockOf(tester, inv, dolo), 0);
+
+    await tester.tap(find.text('Undo'));
+    await settleVoice(tester, container);
+    expect(await stockOf(tester, inv, dolo), 30);
+
+    voice.handleTranscript('dolo kitna hai');
+    await settleVoice(tester, container);
+    if (container.read(voiceControllerProvider) is VoiceChoose) {
+      // Several Dolo strengths in the seed: tap the 650 one.
+      await tester.tap(find.text('Dolo 650').last);
+      await settleVoice(tester, container);
+    }
+    expect(container.read(voiceControllerProvider), isA<VoiceAnswer>());
+    expect(find.text('2 strips'), findsOneWidget);
+    await finish(tester);
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }
