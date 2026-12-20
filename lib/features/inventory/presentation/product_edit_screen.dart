@@ -12,9 +12,22 @@ const _baseUnits = ['tablet', 'capsule', 'bottle', 'tube', 'vial', 'sachet', 'pi
 const _packNames = ['strip', 'bottle', 'packet', 'none'];
 const _gstRates = [0, 500, 1200, 1800];
 
+/// Values to start a new medicine with.
+class ProductPrefill {
+  const ProductPrefill({this.name = '', this.strength = '', this.barcode = '', this.form, this.unitsPerPack});
+  final String name;
+  final String strength;
+  final String barcode;
+  final String? form;
+  final int? unitsPerPack;
+}
+
 class ProductEditScreen extends ConsumerStatefulWidget {
-  const ProductEditScreen({super.key, this.productId});
+  const ProductEditScreen({super.key, this.productId, this.prefill});
   final int? productId;
+
+  /// New medicine started from a photo: what was read (name, strength, pack size, barcode).
+  final ProductPrefill? prefill;
 
   @override
   ConsumerState<ProductEditScreen> createState() => _ProductEditScreenState();
@@ -48,6 +61,17 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   }
 
   Future<void> _load() async {
+    final pre = widget.prefill;
+    if (pre != null && widget.productId == null) {
+      _name.text = pre.name;
+      _strength.text = pre.strength;
+      _barcode.text = pre.barcode;
+      if (pre.form != null && kProductForms.contains(pre.form)) {
+        _form = pre.form!;
+        _base = baseUnitForForm(_form);
+      }
+      if (pre.unitsPerPack != null && pre.unitsPerPack! > 0) _perPack.text = '${pre.unitsPerPack}';
+    }
     final id = widget.productId;
     if (id != null) {
       final repo = ref.read(productRepositoryProvider);

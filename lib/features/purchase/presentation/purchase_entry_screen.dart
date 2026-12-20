@@ -144,7 +144,14 @@ class _PurchaseEntryScreenState extends ConsumerState<PurchaseEntryScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Add purchase')),
+        appBar: AppBar(title: const Text('Add purchase'), actions: [
+          if (_lines.isEmpty)
+            TextButton.icon(
+              onPressed: () => context.pushReplacement('/purchase/photo'),
+              icon: const Icon(Icons.document_scanner),
+              label: const Text('From photo'),
+            ),
+        ]),
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(12),

@@ -5,6 +5,11 @@ import 'package:chemist_voice/core/audit/audit_logger.dart';
 import 'package:chemist_voice/core/db/app_database.dart';
 import 'package:chemist_voice/features/inventory/data/inventory_service.dart';
 import 'package:chemist_voice/features/voice/presentation/voice_controller.dart';
+import 'package:chemist_voice/app/router.dart';
+import 'package:chemist_voice/features/inventory/domain/pack_units.dart';
+import 'package:chemist_voice/features/purchase/data/invoice_importer.dart';
+import 'package:chemist_voice/features/vision/presentation/vision_providers.dart';
+import 'package:chemist_voice/features/purchase/domain/invoice_review.dart';
 import 'package:chemist_voice/main.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -201,6 +206,63 @@ void main() {
     }
     expect(container.read(voiceControllerProvider), isA<VoiceAnswer>());
     expect(find.text('2 strips'), findsOneWidget);
+    await finish(tester);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('bill photo review: red row must be fixed, then one purchase is saved', (tester) async {
+    await start(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(ChemistVoiceApp)));
+    late int dolo;
+    await tester.runAsync(() async {
+      dolo = (await (db.select(db.products)..where((p) => p.name.equals('Dolo') & p.strength.equals('650'))).getSingle()).id;
+      final strip = PackLevel('strip', (await (db.select(db.packLevels)
+                ..where((l) => l.productId.equals(dolo) & l.name.equals('strip')))
+              .getSingle())
+          .unitsPer);
+      ReviewRow row(String batch) => ReviewRow(itemText: 'DOLO 650 TAB', matchConfident: true, batch: batch,
+          expiry: DateTime(2030, 6, 30), qty: 2, ratePaise: 2400, mrpPaise: 3000, amountPaise: 4800)
+        ..choose(dolo, 'Dolo 650', strip, byUser: false);
+      await db.putSetting(kSettingInvoiceDraft, '');
+      await container.read(invoiceImporterProvider).saveDraft(InvoiceReviewDraft(uuid: const Uuid().v4(), photoPath: '/none.jpg', rows: [row('A1'), row('')]));
+    });
+    container.read(routerProvider).push('/purchase/photo');
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tapText(tester, 'Continue the bill you were checking');
+    expect(find.text('Batch number is missing'), findsOneWidget);
+    expect(find.text('1 to fix'), findsOneWidget);
+
+    await tester.tap(find.text('Save purchase'));
+    await tester.pump();
+    expect(find.textContaining('Fix row 2 first'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+
+    final batchFields = find.widgetWithText(TextField, 'Batch');
+    await tester.ensureVisible(batchFields.at(1));
+    await tester.enterText(batchFields.at(1), 'b2');
+    await tester.pump();
+    expect(find.text('Batch number is missing'), findsNothing);
+
+    await tester.tap(find.text('Save purchase'));
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    late int stock;
+    late int purchases;
+    await tester.runAsync(() async {
+      stock = await container.read(inventoryServiceProvider).productStock(dolo);
+      purchases = (await db.select(db.purchases).get()).length;
+    });
+    final perStrip = (await tester.runAsync(() => (db.select(db.packLevels)
+              ..where((l) => l.productId.equals(dolo) & l.name.equals('strip')))
+            .getSingle()))!
+        .unitsPer;
+    expect(purchases, 1);
+    expect(stock, 4 * perStrip);
+    expect(find.textContaining('Purchase saved'), findsOneWidget);
     await finish(tester);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

@@ -11,6 +11,7 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/inputs.dart';
 import '../../../core/ui/paged_list_view.dart';
 import '../../inventory/domain/pack_units.dart';
+import '../../vision/presentation/photo_capture.dart';
 import '../data/purchase_repository.dart';
 
 class PurchaseListScreen extends ConsumerStatefulWidget {
@@ -124,6 +125,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
               subtitle: Text('${formatDate(p.invoiceDate ?? p.createdAt)} · Total ${formatRupees(p.totalPaise)}'
                   '${cancelled ? ' · CANCELLED' : ''}'),
             ),
+            if (p.photoPath != null) PhotoEvidenceTile(path: p.photoPath!, label: 'Invoice photo'),
             const Divider(),
             for (final it in d.items)
               ListTile(

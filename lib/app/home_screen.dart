@@ -81,6 +81,8 @@ class HomeScreen extends ConsumerWidget {
           _Tile(icon: Icons.receipt_long, label: 'New bill', onTap: () => go('/bill'), primary: true),
           _Tile(icon: Icons.flash_on, label: 'Quick sale', sub: 'No bill, just stock', onTap: () => go('/quick-sale')),
           _Tile(icon: Icons.inventory_2, label: 'Stock', onTap: () => go('/stock')),
+          _Tile(icon: Icons.document_scanner, label: 'Bill photo', sub: 'Purchase from invoice', onTap: () => go('/purchase/photo')),
+          _Tile(icon: Icons.add_a_photo, label: 'Strip photo', sub: 'Add stock from pack', onTap: () => go('/stock-photo')),
           _Tile(icon: Icons.add_box, label: 'Add purchase', onTap: () => go('/purchase/new')),
           _Tile(icon: Icons.history, label: 'Bills', onTap: () => go('/bills')),
           _Tile(icon: Icons.local_shipping, label: 'Purchases', onTap: () => go('/purchases')),

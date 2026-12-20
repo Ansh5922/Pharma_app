@@ -14,7 +14,9 @@ import '../features/parties/presentation/parties_screens.dart';
 import '../features/purchase/presentation/purchase_entry_screen.dart';
 import '../features/purchase/presentation/purchase_list_screen.dart';
 import '../features/settings/presentation/settings_screens.dart';
+import '../features/purchase/presentation/invoice_photo_screen.dart';
 import '../features/vision/presentation/barcode_scan_screen.dart';
+import '../features/vision/presentation/strip_photo_screen.dart';
 import '../features/voice/presentation/voice_screens.dart';
 import 'global_search_screen.dart';
 import 'home_screen.dart';
@@ -32,7 +34,7 @@ final routerProvider = Provider<GoRouter>((ref) => GoRouter(
           path: '/stock',
           builder: (c, s) => const ProductListScreen(),
           routes: [
-            GoRoute(path: 'new', builder: (c, s) => const ProductEditScreen()),
+            GoRoute(path: 'new', builder: (c, s) => ProductEditScreen(prefill: s.extra is ProductPrefill ? s.extra as ProductPrefill : null)),
             GoRoute(
               path: ':id',
               builder: (c, s) => _withId(s, (id) => ProductDetailScreen(productId: id)),
@@ -61,6 +63,8 @@ final routerProvider = Provider<GoRouter>((ref) => GoRouter(
           path: '/purchase/new',
           builder: (c, s) => PurchaseEntryScreen(productId: int.tryParse(s.uri.queryParameters['productId'] ?? '')),
         ),
+        GoRoute(path: '/purchase/photo', builder: (c, s) => const InvoicePhotoScreen()),
+        GoRoute(path: '/stock-photo', builder: (c, s) => const StripPhotoScreen()),
         GoRoute(
           path: '/purchases',
           builder: (c, s) => const PurchaseListScreen(),
