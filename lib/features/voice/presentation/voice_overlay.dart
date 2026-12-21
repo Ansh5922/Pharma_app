@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:voice_native/voice_native.dart';
 
 import '../../../app/router.dart';
 import '../../../core/log/app_log.dart';
+import '../data/speech_engine.dart';
+import '../data/wake_word.dart';
 import 'shop_service.dart';
 import 'voice_controller.dart';
 import 'voice_providers.dart';
@@ -28,6 +31,9 @@ class _VoiceOverlayHostState extends ConsumerState<VoiceOverlayHost> with Widget
   ShopServiceBridge? _bridge;
   bool _paused = false;
   Offset? _bubble;
+  WakeWordSpotter? _spotter;
+  bool _syncing = false;
+  bool _resync = false;
 
   @override
   void initState() {
@@ -48,12 +54,66 @@ class _VoiceOverlayHostState extends ConsumerState<VoiceOverlayHost> with Widget
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _bridge?.detach();
+    unawaited(_spotter?.stop());
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && widget.enableService) unawaited(_checkPaused());
+    if (state == AppLifecycleState.resumed && widget.enableService) {
+      unawaited(_checkPaused());
+      unawaited(_syncWake());
+    }
+  }
+
+  /// Wake phrase: listens only while it is switched on, the shop service
+  /// (microphone FGS) is running and no command is being taken.
+  Future<void> _syncWake() async {
+    if (!widget.enableService) return;
+    if (_syncing) {
+      _resync = true;
+      return;
+    }
+    _syncing = true;
+    try {
+      do {
+        _resync = false;
+        final s = await ref.read(voiceSettingsProvider.future);
+        final c = ref.read(voiceControllerProvider.notifier);
+        final on = s.wakeWord && s.shopMode && s.engine == SpeechEngineId.vosk;
+        c.keepModelLoaded = on;
+        if (!on && _spotter == null) break;
+        final spotter = _spotter ??= WakeWordSpotter(await ref.read(modelManagerProvider.future));
+        c.beforeListen = spotter.stop;
+        final st = ref.read(voiceControllerProvider);
+        final want = on && !c.isBusy && st is! VoiceListening && st is! VoiceThinking && await ShopService.isRunning;
+        if (want && !spotter.isRunning) {
+          final msg = await spotter.start(s.language, _onWake);
+          if (msg != null) AppLog.warn('Wake phrase not listening: $msg');
+        } else if (!want && spotter.isRunning) {
+          await spotter.stop();
+        }
+      } while (_resync && mounted);
+    } catch (e, st) {
+      AppLog.error('Wake phrase sync failed', e, st);
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  void _onWake() {
+    unawaited(() async {
+      try {
+        await const DeviceNative().beep();
+      } catch (_) {}
+      final bridge = _bridge;
+      if (bridge != null) {
+        await bridge.speak();
+      } else {
+        await ref.read(voiceControllerProvider.notifier).listen(trigger: VoiceTrigger.notification);
+      }
+      await _syncWake();
+    }());
   }
 
   /// The user had opened the shop but the service is gone (killed by the
@@ -85,6 +145,10 @@ class _VoiceOverlayHostState extends ConsumerState<VoiceOverlayHost> with Widget
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(voiceSettingsProvider, (_, _) => unawaited(_syncWake()));
+    ref.listen(voiceControllerProvider, (prev, next) {
+      if (prev.runtimeType != next.runtimeType) unawaited(_syncWake());
+    });
     ref.listen(voiceNavigationProvider, (_, to) {
       if (to == null) return;
       ref.read(voiceNavigationProvider.notifier).done();

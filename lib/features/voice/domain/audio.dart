@@ -26,7 +26,8 @@ class Vad {
     this.maxSpeech = const Duration(seconds: 8),
     this.marginDb = 10,
     this.minSpeechDb = -50,
-  });
+    double? initialFloorDb,
+  }) : _floor = initialFloorDb;
 
   /// Loud frames (of the last 6) needed to call it speech (4 = 120 ms).
   final int startFrames;

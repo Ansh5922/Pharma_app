@@ -163,6 +163,13 @@ class VoiceController extends Notifier<VoiceState> {
   VoiceTiming lastTiming = const VoiceTiming();
   bool _busy = false;
 
+  /// Set by the wake-phrase listener: frees the microphone before a command.
+  Future<void> Function()? beforeListen;
+
+  /// While the wake phrase is on, the Vosk model must stay loaded (unloading
+  /// it would also close the wake recognizer).
+  bool keepModelLoaded = false;
+
   @override
   VoiceState build() {
     ref.onDispose(() {
@@ -220,6 +227,7 @@ class VoiceController extends Notifier<VoiceState> {
         _set(problem, autoDismiss: const Duration(seconds: 8));
         return;
       }
+      await _freeMic();
       final text = await _transcribe(settings, restricted: settings.restrictVocabulary);
       if (text != null) await handleTranscript(text.$1, asrConfidence: text.$2, clipPath: text.$3, trigger: trigger);
     } catch (e, st) {
@@ -233,14 +241,23 @@ class VoiceController extends Notifier<VoiceState> {
     }
   }
 
+  Future<void> _freeMic() async {
+    try {
+      await beforeListen?.call();
+    } catch (e) {
+      AppLog.warn('Could not pause wake phrase: $e');
+    }
+  }
+
   void cancelListening() {
     unawaited(_active?.cancel());
     state = const VoiceIdle();
   }
 
   Future<void> releaseEngines() async {
-    for (final e in _engines.values) {
-      await e.release();
+    for (final e in _engines.entries) {
+      if (keepModelLoaded && e.key == SpeechEngineId.vosk) continue;
+      await e.value.release();
     }
     AppLog.info('Voice engines released after idle');
   }
@@ -335,6 +352,7 @@ class VoiceController extends Notifier<VoiceState> {
         _set(problem, autoDismiss: const Duration(seconds: 8));
         return null;
       }
+      await _freeMic();
       final r = await _transcribe(settings, restricted: false);
       if (state is VoiceListening || state is VoiceThinking) state = const VoiceIdle();
       return r?.$1;

@@ -10,6 +10,7 @@ class VoiceSettings {
     this.restrictVocabulary = true,
     this.shopMode = false,
     this.batteryPromptShown = false,
+    this.wakeWord = false,
   });
 
   final SpeechEngineId engine;
@@ -29,6 +30,9 @@ class VoiceSettings {
   final bool shopMode;
   final bool batteryPromptShown;
 
+  /// Listen for "Hello Chemist" while the shop is open (off by default).
+  final bool wakeWord;
+
   VoiceSettings copyWith({
     SpeechEngineId? engine,
     VoiceLanguage? language,
@@ -37,6 +41,7 @@ class VoiceSettings {
     bool? restrictVocabulary,
     bool? shopMode,
     bool? batteryPromptShown,
+    bool? wakeWord,
   }) =>
       VoiceSettings(
         engine: engine ?? this.engine,
@@ -46,6 +51,7 @@ class VoiceSettings {
         restrictVocabulary: restrictVocabulary ?? this.restrictVocabulary,
         shopMode: shopMode ?? this.shopMode,
         batteryPromptShown: batteryPromptShown ?? this.batteryPromptShown,
+        wakeWord: wakeWord ?? this.wakeWord,
       );
 
   Map<String, Object?> toJson() => {
@@ -56,6 +62,7 @@ class VoiceSettings {
         'restrictVocabulary': restrictVocabulary,
         'shopMode': shopMode,
         'batteryPromptShown': batteryPromptShown,
+        'wakeWord': wakeWord,
       };
 
   factory VoiceSettings.fromJson(Map<String, Object?> j) {
@@ -69,6 +76,7 @@ class VoiceSettings {
       restrictVocabulary: j['restrictVocabulary'] as bool? ?? true,
       shopMode: j['shopMode'] as bool? ?? false,
       batteryPromptShown: j['batteryPromptShown'] as bool? ?? false,
+      wakeWord: j['wakeWord'] as bool? ?? false,
     );
   }
 }

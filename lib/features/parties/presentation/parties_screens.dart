@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
@@ -7,6 +8,7 @@ import '../../../core/money.dart';
 import '../../../core/ui/inputs.dart';
 import '../../../core/ui/paged_list_view.dart';
 import '../../../core/ui/search_field.dart';
+import '../../khata/presentation/khata_screens.dart';
 import '../data/party_repository.dart';
 import 'party_dialogs.dart';
 
@@ -37,6 +39,17 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
         label: const Text('Add customer'),
       ),
       body: Column(children: [
+        Consumer(builder: (context, ref, _) {
+          final s = ref.watch(khataSummaryProvider).value;
+          if (s == null || s.customers == 0) return const SizedBox.shrink();
+          return ListTile(
+            tileColor: const Color(0xFFFDECEA),
+            leading: const Icon(Icons.menu_book, color: kDangerColor),
+            title: Text('Total udhar ${formatRupees(s.totalDuePaise)}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            subtitle: Text('${s.customers} ${s.customers == 1 ? 'customer owes' : 'customers owe'} money'),
+          );
+        }),
         Padding(
           padding: const EdgeInsets.all(12),
           child: SearchField(hint: 'Name or mobile', onChanged: (q) => setState(() => _query = q.trim())),
@@ -47,7 +60,12 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             fetch: (offset, limit) => repo.customersPage(offset: offset, limit: limit, query: _query),
             empty: Text(_query.isEmpty ? 'No customers yet.' : 'No customer matches "$_query".'),
             itemBuilder: (ctx, c) => ListTile(
-              onTap: () => _edit(c.customer),
+              onTap: () async {
+                await context.push('/customers/${c.customer.id}');
+                if (!mounted) return;
+                ref.invalidate(khataSummaryProvider);
+                setState(() => _reload++);
+              },
               leading: const Icon(Icons.person),
               title: Text(c.customer.name, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: c.customer.phone.isEmpty ? null : Text(c.customer.phone),

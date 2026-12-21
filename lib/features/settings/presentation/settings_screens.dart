@@ -56,6 +56,24 @@ class SettingsScreen extends ConsumerWidget {
           onTap: () => showSwitchUserDialog(context, ref),
         ),
         ListTile(
+          leading: const Icon(Icons.backup),
+          title: const Text('Backup and restore'),
+          subtitle: const Text('Save all data as one file, or bring it back'),
+          onTap: () => context.push('/settings/backup'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.policy),
+          title: const Text('Audit log'),
+          subtitle: const Text('Every change: who, when, voice or photo'),
+          onTap: () => context.push('/audit'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.campaign),
+          title: const Text('Batch recall'),
+          subtitle: const Text('Find every bill and customer for a batch number'),
+          onTap: () => context.push('/recall'),
+        ),
+        ListTile(
           leading: const Icon(Icons.verified),
           title: const Text('Verify audit chain'),
           subtitle: const Text('Check that no stock record was edited or deleted'),

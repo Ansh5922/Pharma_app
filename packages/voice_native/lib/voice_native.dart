@@ -65,6 +65,9 @@ class DeviceNative {
 
   static const _ch = MethodChannel('chemistvoice/device');
 
+  /// Plays a short beep; false if the phone could not.
+  Future<bool> beep() async => (await _ch.invokeMethod<bool>('beep')) ?? false;
+
   /// Bytes free on the volume holding [path].
   Future<int> freeBytes(String path) async => (await _ch.invokeMethod<int>('freeBytes', {'path': path})) ?? 0;
 }

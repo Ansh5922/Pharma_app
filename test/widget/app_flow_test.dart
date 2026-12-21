@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:chemist_voice/app/providers.dart';
+import 'package:chemist_voice/features/alerts/data/alert_notifier.dart';
+import 'package:chemist_voice/features/alerts/presentation/alerts_screen.dart';
 import 'package:chemist_voice/core/audit/audit_logger.dart';
 import 'package:chemist_voice/core/db/app_database.dart';
 import 'package:chemist_voice/features/inventory/data/inventory_service.dart';
@@ -34,6 +36,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        alertPosterProvider.overrideWithValue(_SilentPoster()),
         actorProvider.overrideWith(
             () => ActorNotifier(ActorContext(userId: boot0.userId, deviceId: boot0.deviceId))),
       ],
@@ -265,4 +268,46 @@ void main() {
     expect(find.textContaining('Purchase saved'), findsOneWidget);
     await finish(tester);
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('reports, alerts and audit log open from home and settings', (tester) async {
+    await start(tester);
+    await tapText(tester, 'Reports');
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Sales'), findsOneWidget);
+    expect(find.text('At purchase rate'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tapText(tester, 'Alerts');
+    expect(find.text('Daily reminder'), findsOneWidget);
+    expect(find.textContaining('Low stock'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Audit log');
+    expect(find.textContaining(RegExp(r'^\d+ entries$')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // The backup screen waits on path_provider (no plugin in tests): pump, don't settle.
+    await tester.tap(find.text('Backup and restore'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Make backup and send'), findsOneWidget);
+    await finish(tester);
+  });
+}
+
+class _SilentPoster implements AlertPoster {
+  @override
+  Future<void> init(void Function(String? payload) onTap) async {}
+  @override
+  Future<String?> launchPayload() async => null;
+  @override
+  Future<bool> enabled() async => false;
+  @override
+  Future<bool> requestPermission() async => false;
+  @override
+  Future<void> post({required int id, required String title, required String body, String? payload}) async {}
 }

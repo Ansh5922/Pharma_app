@@ -320,4 +320,6 @@ class _Free implements DeviceNative {
   final int bytes;
   @override
   Future<int> freeBytes(String path) async => bytes;
+  @override
+  Future<bool> beep() async => true;
 }

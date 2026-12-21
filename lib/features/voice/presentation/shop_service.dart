@@ -151,9 +151,7 @@ class ShopServiceBridge {
         // The launch intent brings the app forward; listen there.
         await voice.listen();
       case 'speak':
-        await ShopService.showText('Listening…');
-        await voice.listen(trigger: VoiceTrigger.notification);
-        await _reportOnNotification(_container.read(voiceControllerProvider));
+        await speak();
       case 'undo':
         final u = _undo;
         _undo = null;
@@ -163,6 +161,14 @@ class ShopServiceBridge {
         await _container.read(voiceSettingsProvider.notifier).change((s) => s.copyWith(shopMode: false));
         await ShopService.stop();
     }
+  }
+
+  /// Listens for one command without opening the app (notification "Speak"
+  /// button, or the wake phrase) and reports the result on the notification.
+  Future<void> speak() async {
+    await ShopService.showText('Listening…');
+    await _container.read(voiceControllerProvider.notifier).listen(trigger: VoiceTrigger.notification);
+    await _reportOnNotification(_container.read(voiceControllerProvider));
   }
 
   Future<void> _reportOnNotification(VoiceState s) async {

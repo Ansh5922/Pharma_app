@@ -13,6 +13,8 @@ class FakeDevice implements DeviceNative {
   final int free;
   @override
   Future<int> freeBytes(String path) async => free;
+  @override
+  Future<bool> beep() async => true;
 }
 
 /// Serves [body]; honours Range; can cut the first response short.

@@ -17,6 +17,16 @@ final databaseProvider = Provider<AppDatabase>(
   (ref) => throw UnimplementedError('databaseProvider must be overridden'),
 );
 
+/// Restarts the app in place: the UI is torn down, [between] runs (it must
+/// close the database first if it touches the file), then the app boots
+/// again. Overridden by BootApp.
+final appRestartProvider = Provider<void Function(Future<String?> Function() between)>(
+  (ref) => (_) => throw UnimplementedError('appRestartProvider must be overridden'),
+);
+
+/// One-off message shown after boot (e.g. the result of a restore).
+final bootNoticeProvider = Provider<String?>((ref) => null);
+
 /// Current device + user. Seeded in main(); changed by the PIN switch.
 class ActorNotifier extends Notifier<ActorContext> {
   ActorNotifier([this._initial]);

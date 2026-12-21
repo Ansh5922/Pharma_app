@@ -1,3 +1,5 @@
+import 'dart:ui' show IsolateNameServer;
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +12,22 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 const kDatabaseName = 'chemist_voice';
+
+/// File name drift_flutter gives the database inside the app support directory.
+const kDatabaseFileName = '$kDatabaseName.sqlite';
+
+/// After [AppDatabase.close], drift_flutter's shared server isolate shuts down
+/// asynchronously and then unregisters this port name (drift_flutter 0.3.x,
+/// `portName()` in src/native.dart, not exported). Waiting for it guarantees
+/// that the next open really opens the file on disk again (needed by restore).
+Future<bool> waitForDatabaseServerExit({Duration timeout = const Duration(seconds: 5)}) async {
+  final end = DateTime.now().add(timeout);
+  while (IsolateNameServer.lookupPortByName('drift-db/$kDatabaseName') != null) {
+    if (DateTime.now().isAfter(end)) return false;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  return true;
+}
 
 @DriftDatabase(tables: [
   Users,

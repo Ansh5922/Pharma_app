@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/money.dart';
+import '../core/ui/inputs.dart';
+import '../features/alerts/presentation/alerts_screen.dart';
 import '../features/settings/presentation/user_switch.dart';
 import '../features/voice/presentation/voice_overlay.dart';
 import 'providers.dart';
@@ -15,11 +17,13 @@ class HomeScreen extends ConsumerWidget {
     final shop = ref.watch(shopProfileProvider).value;
     final user = ref.watch(currentUserProvider).value;
     final today = ref.watch(todaySalesProvider);
+    final alerts = ref.watch(alertCountsProvider).value;
     final cs = Theme.of(context).colorScheme;
 
     Future<void> go(String route) async {
       await context.push(route);
       ref.invalidate(todaySalesProvider);
+      ref.invalidate(alertCountsProvider);
     }
 
     return Scaffold(
@@ -76,6 +80,21 @@ class HomeScreen extends ConsumerWidget {
             onTap: () => go('/bills'),
           ),
         ),
+        if (alerts != null && !alerts.isEmpty)
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.notification_important, size: 32,
+                  color: alerts.expired > 0 ? kDangerColor : kWarnColor),
+              title: const Text('Needs attention'),
+              subtitle: Text([
+                if (alerts.lowStock > 0) '${alerts.lowStock} low stock',
+                if (alerts.expiring > 0) '${alerts.expiring} expiring soon',
+                if (alerts.expired > 0) '${alerts.expired} expired',
+              ].join(' · '), style: const TextStyle(fontSize: 15)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => go(alerts.lowStock == 0 ? '/alerts?tab=expiry' : '/alerts'),
+            ),
+          ),
         const SizedBox(height: 8),
         _TileGrid(tiles: [
           _Tile(icon: Icons.receipt_long, label: 'New bill', onTap: () => go('/bill'), primary: true),
@@ -88,6 +107,8 @@ class HomeScreen extends ConsumerWidget {
           _Tile(icon: Icons.local_shipping, label: 'Purchases', onTap: () => go('/purchases')),
           _Tile(icon: Icons.people, label: 'Customers', onTap: () => go('/customers')),
           _Tile(icon: Icons.store, label: 'Suppliers', onTap: () => go('/suppliers')),
+          _Tile(icon: Icons.bar_chart, label: 'Reports', sub: 'Sales, profit, stock value', onTap: () => go('/reports')),
+          _Tile(icon: Icons.notifications, label: 'Alerts', sub: 'Low stock, expiry', onTap: () => go('/alerts')),
         ]),
       ]),
     );

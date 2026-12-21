@@ -59,8 +59,10 @@ class ProductDetailScreen extends ConsumerWidget {
               PopupMenuButton<String>(
                 onSelected: (v) {
                   if (v == 'barcode') _linkBarcode(context, ref);
+                  if (v == 'timeline') context.push('/stock/$productId/timeline');
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'timeline', child: Text('Full history (timeline)')),
                   PopupMenuItem(value: 'barcode', child: Text('Scan & link barcode')),
                 ],
               ),
@@ -87,7 +89,13 @@ class ProductDetailScreen extends ConsumerWidget {
             if (d.batches.isEmpty)
               const Padding(padding: EdgeInsets.all(16), child: Text('No stock yet. Use "Add stock".')),
             for (final b in d.batches) _BatchTile(b, d.pack),
-            const _Section('Recent activity'),
+            Row(children: [
+              const Expanded(child: _Section('Recent activity')),
+              TextButton(
+                onPressed: () => context.push('/stock/$productId/timeline'),
+                child: const Text('Full history'),
+              ),
+            ]),
             _Movements(productId: productId, pack: d.pack),
           ]),
         );
@@ -163,11 +171,17 @@ class _BatchTile extends ConsumerWidget {
             } else if (v == 'adjust') {
               final ok = await showAdjustDialog(context, ref, b, pack);
               if (ok && context.mounted) showMessage(context, 'Stock adjusted');
+            } else if (v == 'history') {
+              await context.push('/batches/${batch.id}');
+            } else if (v == 'recall') {
+              await context.push('/batches/${batch.id}/recall');
             }
           },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'edit', child: Text(batch.needsVerification ? 'Verify batch' : 'Edit batch')),
             const PopupMenuItem(value: 'adjust', child: Text('Adjust stock (damage, count...)')),
+            const PopupMenuItem(value: 'history', child: Text('Batch history')),
+            const PopupMenuItem(value: 'recall', child: Text('Recall: who bought it')),
           ],
         ),
       ]),

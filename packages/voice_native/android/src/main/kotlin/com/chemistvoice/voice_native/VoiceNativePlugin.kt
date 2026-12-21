@@ -63,6 +63,16 @@ class VoiceNativePlugin : FlutterPlugin {
         deviceChannel = MethodChannel(messenger, "chemistvoice/device").also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
+                    // Short confirmation tone (wake phrase heard). ToneGenerator is
+                    // part of Android; released after the tone so nothing stays open.
+                    "beep" -> try {
+                        val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)
+                        tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 150)
+                        main.postDelayed({ tone.release() }, 400)
+                        result.success(true)
+                    } catch (e: Throwable) {
+                        result.success(false)
+                    }
                     "freeBytes" -> try {
                         val path = call.argument<String>("path") ?: binding.applicationContext.filesDir.path
                         result.success(StatFs(path).availableBytes)

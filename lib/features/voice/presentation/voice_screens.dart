@@ -10,6 +10,7 @@ import '../../../core/ui/feedback.dart';
 import '../../inventory/data/product_repository.dart';
 import '../data/model_manager.dart';
 import '../data/speech_engine.dart';
+import '../data/wake_word.dart';
 import '../data/vosk_speech_engine.dart';
 import '../domain/voice_intent.dart';
 import '../domain/voice_settings.dart';
@@ -171,6 +172,16 @@ class _VoiceSettingsScreenState extends ConsumerState<VoiceSettingsScreen> with 
           subtitle: const Text('Keeps a notification with a "Speak" button. Turn off when you close the shop.'),
           value: _shopRunning,
           onChanged: (v) => _toggleShop(v, s),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.hearing),
+          title: const Text('Wake phrase "$kWakePhraseLabel"'),
+          subtitle: Text(s.engine != SpeechEngineId.vosk
+              ? 'Needs the offline model (Vosk) below.'
+              : 'Say it, hear a beep, then say the command – no tapping. Works only while the shop is open. '
+                  'Keeps the voice model in memory and uses more battery. Off by default.'),
+          value: s.wakeWord,
+          onChanged: s.engine != SpeechEngineId.vosk ? null : (v) => _n.change((x) => x.copyWith(wakeWord: v)),
         ),
         if (battery == false)
           ListTile(

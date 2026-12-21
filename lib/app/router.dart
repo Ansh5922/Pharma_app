@@ -2,11 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/alerts/presentation/alerts_screen.dart';
+import '../features/audit/presentation/audit_screens.dart';
+import '../features/backup/presentation/backup_screen.dart';
 import '../features/billing/presentation/billing_screen.dart';
 import '../features/billing/presentation/invoice_screen.dart';
 import '../features/billing/presentation/quick_sale_screen.dart';
 import '../features/billing/presentation/sales_list_screen.dart';
 import '../features/inventory/presentation/product_detail_screen.dart';
+import '../features/khata/presentation/khata_screens.dart';
 import '../features/inventory/presentation/product_edit_screen.dart';
 import '../features/inventory/presentation/product_list_screen.dart';
 import '../features/inventory/presentation/product_picker_screen.dart';
@@ -15,6 +19,7 @@ import '../features/purchase/presentation/purchase_entry_screen.dart';
 import '../features/purchase/presentation/purchase_list_screen.dart';
 import '../features/settings/presentation/settings_screens.dart';
 import '../features/purchase/presentation/invoice_photo_screen.dart';
+import '../features/reports/presentation/reports_screen.dart';
 import '../features/vision/presentation/barcode_scan_screen.dart';
 import '../features/vision/presentation/strip_photo_screen.dart';
 import '../features/voice/presentation/voice_screens.dart';
@@ -40,6 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) => GoRouter(
               builder: (c, s) => _withId(s, (id) => ProductDetailScreen(productId: id)),
               routes: [
                 GoRoute(path: 'edit', builder: (c, s) => _withId(s, (id) => ProductEditScreen(productId: id))),
+                GoRoute(path: 'timeline', builder: (c, s) => _withId(s, (id) => ProductTimelineScreen(productId: id))),
               ],
             ),
           ],
@@ -72,14 +78,35 @@ final routerProvider = Provider<GoRouter>((ref) => GoRouter(
             GoRoute(path: ':id', builder: (c, s) => _withId(s, (id) => PurchaseDetailScreen(purchaseId: id))),
           ],
         ),
-        GoRoute(path: '/customers', builder: (c, s) => const CustomersScreen()),
+        GoRoute(
+          path: '/customers',
+          builder: (c, s) => const CustomersScreen(),
+          routes: [
+            GoRoute(path: ':id', builder: (c, s) => _withId(s, (id) => CustomerKhataScreen(customerId: id))),
+          ],
+        ),
         GoRoute(path: '/suppliers', builder: (c, s) => const SuppliersScreen()),
+        GoRoute(
+          path: '/batches/:id',
+          builder: (c, s) => _withId(s, (id) => BatchTimelineScreen(batchId: id)),
+          routes: [
+            GoRoute(path: 'recall', builder: (c, s) => _withId(s, (id) => BatchRecallScreen(batchId: id))),
+          ],
+        ),
+        GoRoute(path: '/recall', builder: (c, s) => const RecallSearchScreen()),
+        GoRoute(path: '/audit', builder: (c, s) => const AuditLogScreen()),
+        GoRoute(path: '/reports', builder: (c, s) => const ReportsScreen()),
+        GoRoute(
+          path: '/alerts',
+          builder: (c, s) => AlertsScreen(initialTab: s.uri.queryParameters['tab'] == 'expiry' ? 1 : 0),
+        ),
         GoRoute(
           path: '/settings',
           builder: (c, s) => const SettingsScreen(),
           routes: [
             GoRoute(path: 'shop', builder: (c, s) => const ShopProfileScreen()),
             GoRoute(path: 'log', builder: (c, s) => const LogScreen()),
+            GoRoute(path: 'backup', builder: (c, s) => const BackupScreen()),
             GoRoute(
               path: 'voice',
               builder: (c, s) => const VoiceSettingsScreen(),
